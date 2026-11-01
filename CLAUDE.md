@@ -1,0 +1,160 @@
+# CLAUDE.md
+
+Context for Claude Code working in this repository. The README is the user
+manual; this file is how the project is built, what has been decided, and how
+the owner likes to work.
+
+## What this is
+
+`housemaint` tracks a house's maintenance and prints a biweekly report. It
+replaced a set of LibreOffice documents. Three categories:
+
+- **R** corrective (repairs): `R001`, `R002`, ...
+- **Q** proactive (improvements): `Q001`, ...
+- **P** ongoing, recurring tasks: `P-` + a four-letter type + a number within
+  the type, e.g. `P-HVAC01`. Types (`ongoing_types` in config): APPL, ELEC,
+  EXTR, HVAC, INTR, PLMB, SAFE, YARD. Sprinkler work counts as PLMB. Items sort
+  on the whole ID, which groups the types without explicit subheadings.
+
+The output is a LaTeX PDF: a landscape summary page, then a portrait
+"Maintenance Tracking Form" per item. There is a CLI (`maint`) and a
+Material-style Flask web page. In production it runs as a **local Home
+Assistant add-on** on a Raspberry Pi 5 (HA at http://homeassistant.local).
+
+## Layout
+
+```
+src/housemaint/
+  model.py     Item, LogEntry, Event, Enclosure; EVENTS documents every history event
+  schedule.py  Seasonal / Interval / Annual / AsNeeded schedules and rounds
+  seasons.py   seasons start on the 21st; next_occurrence()
+  engine.py    replay() rebuilds an item's state from its history; evaluate() gives
+               its report row (the Evolution label); build_summary; season_checklist
+  store.py     the data folder: JSON files, lock, git commits, IDs, renumbering, links
+  actions.py   every change (CLI and web both call these): lock, mutate, stamp `by`, save, commit
+  migrate.py   DATA_VERSION and MIGRATIONS (rules are in the module docstring)
+  render.py, latex.py, layout.py, templates/packet.tex   the PDF (Jinja with << >>, <% %>, <# #>)
+  check.py     `maint check`
+  cli.py       `maint` commands
+  web/         Flask app, templates, static (app.css, app.js)
+  ha.py, mqtt.py   consumable status to Home Assistant over MQTT (own minimal MQTT 3.1.1 client)
+  addon.py     add-on start-up, Supervisor API, --self-test
+addon/         config.yaml, Dockerfile, requirements.txt (exact pins), DOCS.md, fetch_fonts.py
+tools/build_addon.py   assembles dist/housemaint/ (the add-on folder, source under app/)
+tests/         unittest; fixtures/ and golden/ are a made-up house (see below)
+```
+
+## Commands
+
+```
+pip install -e ".[web]"
+PYTHONPATH=src python -W error::ResourceWarning -m unittest discover -s tests   # all tests
+PYTHONPATH=src python -m housemaint.addon --self-test       # what the image build runs
+PYTHONPATH=src python tests/test_upgrade.py --update-golden # only when a printout change is intended; review the diff
+python tools/build_addon.py                                  # -> dist/housemaint/
+```
+
+Tests needing pdflatex or Flask skip themselves when those are missing.
+
+## How it works (the parts that are easy to break)
+
+- **Event-sourced history.** An item's state is never stored; `engine.replay`
+  rebuilds it from `history` events plus the log. Report labels come from
+  events dated inside the report window `(previous issued report, report date]`.
+  Reports fall every 14 days from 2026-10-04.
+- `imported` events carry labels from the old LibreOffice summaries and only
+  exist where the engine can't derive the label. `created` means an item is
+  listed from max(origin, created). Closing an item clears any pause.
+- `linked`/`unlinked` and `corrected` events never affect the report.
+- **As-needed** tasks open a round on a status event or a completion; their
+  deadline is `NEVER` (date.max), label "Needed".
+- **Data format** is versioned (currently 4: 1 imported, 2 typed P IDs,
+  3 consumables, 4 links). Any new stored field means: raise `DATA_VERSION`,
+  add a migration (a no-op lambda is fine for an optional field, so older
+  code refuses the data instead of silently dropping the field), freeze a
+  fixture `tests/fixtures/data-vN` by copying the newest fixture and letting
+  the program upgrade it. Migrations snapshot to `.snapshots/` first and newer
+  data is refused (NewerDataError).
+- **Renumbering** (a P task changing type) keeps the old ID findable
+  (`former_ids`), moves enclosures, and rewrites links in other items. `next_id`
+  never reuses a former ID.
+- **Links** are symmetric "related" links stored on both items
+  (`related: [...]`), shown in the web panel and as a line on printed sheets.
+- **Backdated reports** print log entries and enclosures only up to the report
+  date; text fields (comments, next steps, ...) are printed as they are now.
+- **Sheets:** `sheets: changed` (default) leaves out items marked "No Change".
+- **Seasonal checklist:** calendar-scheduled P tasks due in the next occurrence
+  of the chosen season, a line per due date and a sheet per occurrence; built
+  on request, never stored.
+
+## Web page rules
+
+- Every form posts and redirects via `_back()`, which **must** prepend
+  `request.script_root`. Under HA ingress a bare path loads Home Assistant
+  inside itself (this was a real bug).
+- Only the ingress proxy may connect (`allowed_peers`: 172.30.32.2, 127.0.0.1).
+  The signed-in user comes from `X-Remote-User-*` headers and is stamped as `by`.
+- Templates that use macros needing context import them `with context`.
+- Phone layout lives in one `@media (max-width: 600px)` block in app.css (bottom
+  nav, two-line report rows, full-screen panel, More menu as a bottom sheet,
+  16px inputs). QR codes on sheets open `/item/<id>` on a phone, so check new
+  panel features at 390px wide.
+- Flask doesn't reload templates without debug; restart the server after editing them.
+
+## Home Assistant add-on
+
+- Installed as a **local** add-on: slug `local_housemaint`. Data folder
+  `/addon_configs/local_housemaint` (mapped to `/config`), git-versioned on the
+  Pi, included in HA backups. Don't switch to a GitHub add-on repository: the
+  slug would change, giving a new empty data folder and breaking the QR links
+  on every printed sheet (`qr_link` contains `local_housemaint`).
+- Options: `qr_link`, `sheets`, `git_history`, `mqtt`.
+- MQTT: Mosquitto is installed and working; entity names like
+  `sensor.housemaint_p_hvac02_remaining` are confirmed in the owner's HA. The
+  add-on looks for the broker every minute until it finds one (start order
+  after a reboot varies). One-way only. Percent remaining stops at 0 when
+  overdue. Topic contract is in addon/DOCS.md; the owner's other app,
+  **mfdHome**, reads `housemaint/consumables`. Keep that contract stable.
+- `requirements.txt` uses exact pins; the Dockerfile pins the base image; the
+  image build runs `--self-test`, so a missing TeX package fails the build.
+
+## Release procedure
+
+1. Tests pass.
+2. Same version in `pyproject.toml`, `src/housemaint/__init__.py`,
+   `addon/config.yaml` (tests enforce it); new section at the top of CHANGELOG.md.
+3. Commit, `git tag -a vX.Y.Z`, push with tags.
+4. `python tools/build_addon.py`, zip `dist/housemaint` as
+   `housemaint-addon-X.Y.Z.zip`, attach to a GitHub Release.
+5. Owner installs: replace the contents of `\\homeassistant.local\addons\housemaint`
+   with `dist/housemaint`, then Add-on Store, Check for updates, Update (with
+   "Back up before updating" ticked).
+
+## Data and privacy
+
+- No real household data in this repository. `tests/fixtures` and
+  `tests/golden` are a made-up house with the same shape of history as the real
+  one (the engine reproduces its 8 old summaries). Don't copy anything from the
+  real data folder into tests, examples or docs.
+- `data/` is git-ignored (the CLI's default data folder).
+
+## Decisions already made
+
+- Links: one kind, "related", symmetric; shown in the panel and on sheets.
+- HA backups are enough; no off-Pi copy of the data needed.
+- Deferred: automation (scheduled issuing, notifications with the PDF,
+  check-failure alerts, due/overdue count sensors, direct printing).
+- Decided against: schedules driven by usage (e.g. furnace run-hours).
+- Paper attachments and starter P tasks are added by the owner through the web page.
+
+## How the owner likes to work
+
+- Ask clarifying questions before starting a substantial feature, and give a
+  plan for architecture-level changes before building.
+- Keep the code lean: periodically make maintainability passes that reduce
+  code mass, and keep every comment and docstring current.
+- Plain-language text in the UI, logs and docs.
+- Every change that could affect stored data must keep updates safe
+  (migrations, snapshots, golden printouts).
+- The owner tests on the Pi and reports back; give exact steps for what to
+  check there.

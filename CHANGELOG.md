@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (data format 1)
+## 1.0.0 (data format 4)
 - Official release as a private Git repository
 
 ## 0.6.0 (data format 4)
