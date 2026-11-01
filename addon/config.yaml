@@ -1,7 +1,7 @@
 # Home Assistant add-on definition. `tools/build_addon.py` copies this folder,
 # with the program, into dist/housemaint/: copy that to the Pi's /addons share.
 name: House Maintenance
-version: "1.1.0"  # must match the program's version (a test checks)
+version: "1.1.1"  # must match the program's version (a test checks)
 slug: housemaint
 description: Corrective, proactive and ongoing house maintenance, with a biweekly printed report
 arch:

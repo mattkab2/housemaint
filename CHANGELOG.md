@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1
+
+- A new repair or improvement (R/Q) always starts with a log entry: the one
+  given when it's created, or "Item created". The New item dialog shows the
+  first log entry field instead of hiding it, and `maint new --log` sets it.
+  Recurring (P) tasks can still take a first entry but get no default, since
+  their log belongs to the current round. Existing items are unchanged.
+- Fixed: on a phone, the New item dialog was wider than the screen, cutting
+  off the R/Q/P choice and the Create button.
+
 ## 1.1.0
 
 - The Reports page has a choice of which enclosures to print behind the

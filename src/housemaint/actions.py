@@ -46,7 +46,9 @@ def create_item(store: Store, category: str, title: str, origin: date,
                 type_code: str = "") -> Item:
     """Create an item with the next free ID in its category (for an ongoing task,
     in its type). An origin earlier than `today` is recorded with a "created"
-    event, so the item still shows as Created on the next report."""
+    event, so the item still shows as Created on the next report. `first_log`
+    is logged on the origin date; a repair or improvement without one gets
+    "Item created", so its sheet's log doesn't start empty."""
     prefix = category_prefix(category)
     if prefix != "P" and (schedule or last_done or type_code):
         raise ValueError("Only ongoing (P) items have a type, a schedule or a last-done date")
@@ -59,8 +61,8 @@ def create_item(store: Store, category: str, title: str, origin: date,
             item.add_event(today, "created", by)
         if last_done:
             item.add_event(last_done, "completed", by, result="Recorded when the task was added")
-        if first_log.strip():
-            item.add_log(origin, first_log, by)
+        if first_log.strip() or prefix != "P":
+            item.add_log(origin, first_log.strip() or "Item created", by)
         store.save(item)
         store.commit(f"{item.id}: created '{item.title}'" + (f" ({by})" if by else ""))
     return item

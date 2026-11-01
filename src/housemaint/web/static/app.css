@@ -182,7 +182,7 @@ dialog { border: 0; border-radius: 28px; padding: 24px; background: var(--surfac
   box-shadow: var(--shadow); width: min(560px, calc(100vw - 32px)); }
 dialog::backdrop { background: rgb(10 18 14 / 45%); }
 dialog h2 { font-size: 20px; margin-bottom: 14px; }
-dialog form { display: grid; gap: 14px; }
+dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }  /* never wider than the dialog */
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .snack { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg);
   padding: 12px 18px; border-radius: 8px; box-shadow: var(--shadow); z-index: 30; display: grid; gap: 4px; max-width: 640px; }
@@ -248,6 +248,11 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .snack { bottom: 76px; max-width: calc(100vw - 32px); width: max-content; }
   .with-panel .snack { bottom: 16px; }
   dialog { padding: 20px; border-radius: 20px; }
+  dialog .actions { flex-wrap: wrap; }
+  /* Choice buttons share the full width; one with a tag (New item) stacks it over the text. */
+  .seg { display: flex; justify-self: stretch; }
+  .seg label { flex: 1 1 auto; justify-content: center; text-align: center; padding: 7px 8px; }
+  .seg label:has(.tag) { flex-direction: column; gap: 3px; }
   /* The More menu rises from the bottom, where a thumb reaches it. */
   details.menu[open] > summary::before { content: ""; position: fixed; inset: 0; background: rgb(10 18 14 / 35%); z-index: 11; }
   .menulist { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 12; border-radius: 20px 20px 0 0;

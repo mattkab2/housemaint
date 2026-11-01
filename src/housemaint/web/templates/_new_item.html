@@ -18,10 +18,8 @@
       <label class="field">Origin date<input type="date" name="origin" value="{{ today.isoformat() }}"></label>
     </div>
     {% if panel %}<label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="link_to" value="{{ panel.item.id }}" id="link-to-open">Link it to {{ panel.item.id }} ({{ panel.item.title }})</label>{% endif %}
-    <details>
-      <summary class="btn text small" style="display:inline-flex">Add a first log entry</summary>
-      <textarea name="first_log" rows="3" style="width:100%;margin-top:8px" placeholder="Noticed water staining under the window"></textarea>
-    </details>
+    <label class="field">First log entry <span class="faint" data-show-when="category!=P">(optional; "Item created" if left empty)</span><span class="faint" data-show-when="category=P">(optional)</span>
+      <textarea name="first_log" rows="2" placeholder="Noticed water staining under the window"></textarea></label>
     <div class="actions">
       <button type="button" class="btn text" data-close>Cancel</button>
       <button type="submit" class="btn" name="another" value="1">Create and add another</button>

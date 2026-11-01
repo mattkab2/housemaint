@@ -158,8 +158,8 @@ def cmd_new(store: Store, a) -> int:
         raise ValueError("Only ongoing (P) items take a schedule")
     item = actions.create_item(store, a.category, a.title, _date(a.origin),
                                _schedule(a) if recurring else None,
-                               parse_date(a.last_done) if a.last_done else None, by=BY,
-                               type_code=a.type or "")
+                               parse_date(a.last_done) if a.last_done else None, a.log or "",
+                               by=BY, type_code=a.type or "")
     print(f"Created {item.id}: {item.title}")
     return 0
 
@@ -384,6 +384,7 @@ def build_parser() -> argparse.ArgumentParser:
     add("new", cmd_new, "create an item with the next free ID",
         ("category", {"help": "R/corrective, Q/proactive or P/ongoing"}), "title",
         ("--origin", {"help": "origin date (default today)"}),
+        ("--log", {"help": 'first log entry, dated the origin (R/Q items: "Item created" if not given)'}),
         ("--last-done", {"help": "P items: when it was last done, if before tracking started"}),
         ("--type", {"help": "P items: the type, e.g. HVAC (see config.json's ongoing_types)"}),
         schedule=True)

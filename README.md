@@ -320,7 +320,8 @@ maint check [--compile]                validate everything (and test-build the P
 maint list [--all] [--date D]          what the next report will show
 maint show P-HVAC01                        full item, including next round and past rounds
 
-maint new R "Gutter Downspout"          next free ID, origin today
+maint new R "Gutter Downspout"          next free ID, origin today, logs "Item created"
+maint new R "Leaky Faucet" --log "Drips about once a second"     first log entry instead
 maint new P "Gutter Cleaning" --type EXTR --seasons Fa,Sp       (next free P-EXTRnn)
 maint new P "Replace Furnace Filter" --type HVAC --every 90d --last-done 07/20/26
 maint new P "Water Heater Flush" --type PLMB --annually 11/01

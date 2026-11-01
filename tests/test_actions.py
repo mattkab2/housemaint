@@ -44,11 +44,19 @@ class ActionTests(unittest.TestCase):
         same_day = actions.create_item(self.store, "R", "Deck", date(2026, 10, 9), today=date(2026, 10, 9))
         self.assertEqual(same_day.history, [])                    # origin today: nothing to record
 
+    def test_new_repairs_and_improvements_start_with_a_log_entry(self):
+        r = actions.create_item(self.store, "R", "Deck", date(2026, 9, 1), by="Sam", today=date(2026, 9, 3))
+        q = actions.create_item(self.store, "Q", "Shed power", date(2026, 9, 1), first_log="Planned a circuit ")
+        p = actions.create_item(self.store, "P", "Filter", date(2026, 9, 1), Interval(90, "days"), type_code="HVAC")
+        self.assertEqual([(e.date, e.entry, e.by) for e in r.log], [(date(2026, 9, 1), "Item created", "Sam")])
+        self.assertEqual([e.entry for e in q.log], ["Planned a circuit"])
+        self.assertEqual(p.log, [])                                # a P task's log belongs to its rounds
+
     def test_by_is_stamped_on_everything_a_change_adds(self):
         actions.create_item(self.store, "R", "Deck", date(2026, 9, 1), today=date(2026, 9, 1))
         actions.record_event(self.store, "r001", "complete", date(2026, 10, 1), log="Done", by="Sam")
-        it, _ = actions.correct(self.store, "R001", "log", 1, text="Done properly", by="Alex")
-        self.assertEqual(it.log[0].by, "Sam")                      # the original author stays
+        it, _ = actions.correct(self.store, "R001", "log", 2, text="Done properly", by="Alex")
+        self.assertEqual(it.log[1].by, "Sam")                      # the original author stays
         self.assertEqual([e.data.get("by") for e in it.history], ["Sam", "Alex"])
 
     def test_unchanged_text_records_nothing(self):
