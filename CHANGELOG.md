@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.0 (data format 1)
+- Official release as a private Git repository
+
 ## 0.6.0 (data format 4)
 
 - Links between related items: **More → Link to another item** in the item

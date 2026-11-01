@@ -12,4 +12,4 @@ LaTeX. The "Evolution" column is computed from each item's dated log and
 history, so nothing on the report is filled in by hand.
 """
 
-__version__ = "0.6.0"
+__version__ = "1.0.0"
