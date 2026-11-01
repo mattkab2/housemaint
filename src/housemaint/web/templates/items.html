@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tag %}
+{% block title %}Items · Maintenance{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between">
+  <h1>{{ 'Results for “%s”' % q if q else 'All items' }}</h1>
+  <span class="faint">{{ rows|length }} item{{ 's' if rows|length != 1 }}</span>
+</div>
+<div class="row">
+  {% for value, label in (('', 'All'), ('R', 'Repairs'), ('Q', 'Improvements'), ('P', 'Recurring')) %}
+  <a class="chip {{ 'change' if cat == value }}" style="text-decoration:none" href="{{ url_for('items', q=q or None, cat=value or None, state=state or None) }}">{{ label }}</a>
+  {% endfor %}
+  <span style="width:12px"></span>
+  {% for value, label in (('', 'Any state'), ('open', 'Open'), ('paused', 'Deferred or delayed'), ('closed', 'Closed')) %}
+  <a class="chip {{ 'change' if state == value }}" style="text-decoration:none" href="{{ url_for('items', q=q or None, cat=cat or None, state=value or None) }}">{{ label }}</a>
+  {% endfor %}
+</div>
+<section class="list">
+  {% if rows %}
+  <table>
+    <thead><tr><th>Item</th><th>Title</th><th>State</th><th>Origin</th><th>Last activity</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    {% set href = url_for('items', q=q or None, cat=cat or None, state=state or None, item=r.item.id) %}
+    <tr class="link{{ ' selected' if panel and panel.item.id == r.item.id }}" data-href="{{ href }}">
+      <td>{{ tag(r.item) }}</td>
+      <td class="title"><a class="rowlink" href="{{ href }}">{{ r.item.title }}</a></td>
+      <td>{% if r.state == 'closed' %}<span class="chip">{{ r.s.closed[0]|capitalize }} {{ r.s.closed[1]|short }}</span>
+          {% elif r.state == 'paused' %}<span class="chip">{{ r.s.pause.kind|capitalize }}</span>
+          {% else %}<span class="chip quiet">Open</span>{% endif %}</td>
+      <td class="muted">{{ r.item.origin|short }}</td>
+      <td class="muted">{{ r.last|short }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">{{ 'Nothing matches “%s”. Try fewer words, or clear the filters.' % q if q else 'No items match these filters.' }}</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,41 @@
+{
+  "id": "R006",
+  "title": "Kitchen Circuit Survey",
+  "origin": "2026-04-17",
+  "schedule": null,
+  "comments": "This item was renamed to cover the whole kitchen.\n\nThe goal:\n1. Map every kitchen outlet to its breaker.\n2. Find why the sink outlet trips.\n3. Decide whether the counter needs another circuit.\n\nRelated: Q003 needs a circuit too.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-04-17",
+      "entry": "Kitchen outlet by the sink trips its breaker"
+    },
+    {
+      "date": "2026-06-22",
+      "entry": "Mapped which outlets share the kitchen circuits"
+    },
+    {
+      "date": "2026-08-03",
+      "entry": "Electrician visit for the porch light; kitchen not looked at"
+    },
+    {
+      "date": "2026-10-04",
+      "entry": "Item renamed to cover the whole kitchen"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-05-29",
+      "event": "created",
+      "note": "First listed on the 05/29/2026 summary"
+    },
+    {
+      "date": "2026-10-04",
+      "event": "renamed",
+      "from": "Trace Tripping Kitchen Outlet"
+    }
+  ]
+}

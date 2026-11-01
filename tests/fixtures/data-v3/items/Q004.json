@@ -1,0 +1,24 @@
+{
+  "id": "Q004",
+  "title": "Guest Room Ceiling Fan",
+  "origin": "2026-10-04",
+  "schedule": null,
+  "comments": "Put a ceiling fan in the guest room in place of the light fixture.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-10-04",
+      "entry": "Ceiling fan installed in the guest room"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-10-04",
+      "event": "completed",
+      "note": "Completed between the 09/06 and 10/04/2026 summaries; exact date not recorded in the old system"
+    }
+  ]
+}

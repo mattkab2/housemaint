@@ -1,0 +1,278 @@
+"""Operations that change data, shared by the command line and the web page.
+
+Each one holds the data folder's lock, re-reads what it changes, saves, and
+commits (when the folder is versioned). `by` names the person making the
+change; it is stamped on every log entry and history event the change adds.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any, Callable
+
+from .engine import build_summary, pause_at, replay
+from .model import Enclosure, Item, category_prefix, normalize_status
+from .render import render_pdf
+from .schedule import Schedule
+from .store import ReportRecord, Store
+
+# Events recorded by `record_event`, keyed by the verb the user sees.
+EVENT_VERBS = {"complete": "completed", "cancel": "cancelled", "reopen": "reopened",
+               "skip": "skipped", "defer": "deferred", "delay": "delayed", "resume": "resumed"}
+
+
+def edit(store: Store, item_id: str, message: str, mutate: Callable[[Item], Any],
+         by: str | None = None) -> tuple[Item, Any]:
+    """Load an item under the lock, apply `mutate`, stamp `by` on what it added,
+    save and commit. Returns the item and whatever `mutate` returned."""
+    item_id = item_id.strip().upper()
+    with store.change(f"{item_id}: {message}" + (f" ({by})" if by else "")):
+        item = store.get(item_id)
+        logs, events = len(item.log), len(item.history)
+        result = mutate(item)
+        if by:
+            for entry in item.log[logs:]:
+                entry.by = entry.by or by
+            for event in item.history[events:]:
+                event.data.setdefault("by", by)
+        store.save(item)
+    return item, result
+
+
+def create_item(store: Store, category: str, title: str, origin: date,
+                schedule: Schedule | None = None, last_done: date | None = None,
+                first_log: str = "", by: str | None = None, today: date | None = None,
+                type_code: str = "") -> Item:
+    """Create an item with the next free ID in its category (for an ongoing task,
+    in its type). An origin earlier than `today` is recorded with a "created"
+    event, so the item still shows as Created on the next report."""
+    prefix = category_prefix(category)
+    if prefix != "P" and (schedule or last_done or type_code):
+        raise ValueError("Only ongoing (P) items have a type, a schedule or a last-done date")
+    if prefix == "P" and not type_code:
+        raise ValueError("Choose the ongoing task's type (" + ", ".join(store.config()["ongoing_types"]) + ")")
+    today = today or date.today()
+    with store.lock():
+        item = Item(store.next_id(prefix, type_code.strip().upper()), title.strip(), origin, schedule)
+        if origin and origin < today:
+            item.add_event(today, "created", by)
+        if last_done:
+            item.add_event(last_done, "completed", by, result="Recorded when the task was added")
+        if first_log.strip():
+            item.add_log(origin, first_log, by)
+        store.save(item)
+        store.commit(f"{item.id}: created '{item.title}'" + (f" ({by})" if by else ""))
+    return item
+
+
+def add_log(store: Store, item_id: str, text: str, when: date, by: str | None = None) -> Item:
+    """Add a log entry."""
+    return edit(store, item_id, f"log {when:%m/%d/%y}", lambda it: it.add_log(when, text), by)[0]
+
+
+def set_status(store: Store, item_id: str, status: str, when: date, by: str | None = None) -> Item:
+    """Set the status of a P item's current round."""
+    status = normalize_status(status)
+
+    def mutate(item: Item) -> None:
+        """Record the status."""
+        if not item.recurring:
+            raise ValueError(f"{item.id} is not an ongoing (P) item; only P rounds have a status")
+        item.add_event(when, "status", status=status)
+
+    return edit(store, item_id, f"status {status}", mutate, by)[0]
+
+
+def record_event(store: Store, item_id: str, verb: str, when: date, log: str = "",
+                 until: date | None = None, by: str | None = None) -> Item:
+    """complete, cancel, reopen, skip, defer, delay (needs `until`) or resume, plus a
+    log entry if `log` is given (for a P round it's also the round's result)."""
+    event = EVENT_VERBS[verb]
+    data: dict[str, Any] = {}
+    if event == "delayed":
+        if until is None or until <= when:
+            raise ValueError("The delay date must be after the day it's made")
+        data["until"] = until.isoformat()
+
+    def mutate(item: Item) -> None:
+        """Check the event makes sense for this item, then record it."""
+        lead = store.lead
+        if event == "skipped" and not item.recurring:
+            raise ValueError(f"{item.id} is not an ongoing (P) item; only P rounds can be skipped")
+        if event == "skipped" and replay(item, when, lead).round is None:
+            raise ValueError(f"{item.id} has no open round to skip")
+        if event == "resumed" and pause_at(item, when, lead) is None:
+            raise ValueError(f"{item.id} isn't deferred or delayed")
+        if event == "reopened" and not ((s := replay(item, when, lead)).closed or s.done):
+            raise ValueError(f"{item.id} has nothing to reopen (it isn't completed, cancelled or skipped)")
+        if log.strip():
+            item.add_log(when, log)
+            if item.recurring and event in ("completed", "skipped"):
+                data["result"] = log.strip()
+        item.add_event(when, event, **data)
+
+    return edit(store, item_id, f"{event} {when:%m/%d/%y}", mutate, by)[0]
+
+
+def reschedule(store: Store, item_id: str, schedule: Schedule, when: date,
+               keep_notice: bool = False, by: str | None = None) -> Item:
+    """Change a P item's schedule from `when` on (optionally keeping its notice)."""
+
+    def mutate(item: Item) -> None:
+        """Swap in the new schedule."""
+        if keep_notice and item.schedule and schedule.kind != "as_needed":  # as needed has no notice
+            schedule.with_notice(item.schedule.notice)
+        item.reschedule(schedule, when)
+
+    return edit(store, item_id, f"schedule {schedule.code}", mutate, by)[0]
+
+
+def set_notice(store: Store, item_id: str, days: int, when: date, by: str | None = None) -> Item:
+    """Change how early a P item is listed."""
+
+    def mutate(item: Item) -> None:
+        """Reschedule with the same rules and the new notice."""
+        if not item.recurring:
+            raise ValueError(f"{item.id} is not an ongoing (P) item, so it has no notice")
+        item.reschedule(Schedule.from_dict(item.schedule.to_dict()).with_notice(days), when)
+
+    return edit(store, item_id, f"notice {days}d", mutate, by)[0]
+
+
+def rename(store: Store, item_id: str, title: str, when: date, by: str | None = None) -> tuple[Item, str]:
+    """Change an item's title; returns the item and its old title."""
+
+    def mutate(item: Item) -> str:
+        """Rename; returns the old title."""
+        old = item.title
+        item.rename(when, title)
+        return old
+
+    return edit(store, item_id, f"renamed to '{title.strip()}'", mutate, by)
+
+
+def retype(store: Store, item_id: str, type_code: str, when: date, by: str | None = None) -> tuple[Item, str]:
+    """Move an ongoing task to another type, where it takes the next number.
+    Returns the item and its old ID (which keeps finding it)."""
+
+    def mutate(item: Item) -> str:
+        """Renumber into the new type; returns the old ID."""
+        if not item.recurring:
+            raise ValueError(f"{item.id} is not an ongoing (P) item, so it has no type")
+        old, code = item.id, type_code.strip().upper()
+        if code != item.type_code:
+            store.renumber(item, store.next_id("P", code), when)
+        return old
+
+    return edit(store, item_id, f"type {type_code.strip().upper()}", mutate, by)
+
+
+def link(store: Store, item_id: str, other_id: str, when: date, by: str | None = None,
+         remove: bool = False) -> tuple[Item, Item]:
+    """Link two items as related (or, with `remove`, unlink them). The link is
+    recorded on both, so each lists the other. Returns both items."""
+    verb = "unlinked from" if remove else "linked to"
+    with store.lock():
+        a, b = store.get(item_id), store.get(other_id)
+        if a.id == b.id:
+            raise ValueError(f"{a.id} can't be linked to itself")
+        for x, y in ((a, b), (b, a)):
+            (x.unlink if remove else x.link)(y.id, when, by)
+        store.save(a)
+        store.save(b)
+        store.commit(f"{a.id} {verb} {b.id}" + (f" ({by})" if by else ""))
+    return a, b
+
+
+def set_consumables(store: Store, item_id: str, text: str, when: date, by: str | None = None) -> Item:
+    """Replace an ongoing task's consumables (one per line, "Name: part")."""
+    return edit(store, item_id, "consumables updated",
+                lambda it: it.set_consumables(text.replace("\r\n", "\n"), when), by)[0]
+
+
+def set_text(store: Store, item_id: str, name: str, text: str, when: date, by: str | None = None) -> Item:
+    """Replace comments, next_steps, procedure or reference."""
+    return edit(store, item_id, f"{name} updated",
+                lambda it: it.set_text(name, text.replace("\r\n", "\n").strip("\n"), when), by)[0]
+
+
+def enclose(store: Store, item_id: str, name: str, data: bytes, title: str, when: date,
+            by: str | None = None) -> tuple[Item, Enclosure]:
+    """Attach a file to an item."""
+
+    def mutate(item: Item) -> Enclosure:
+        """Store the file and record the update."""
+        enc = store.add_enclosure(item, name, data, title.strip() or Path(name).stem, when)
+        item.add_event(when, "updated", field="enclosures")
+        return enc
+
+    return edit(store, item_id, f"enclosed {name}", mutate, by)
+
+
+def correct(store: Store, item_id: str, what: str, n: int | None = None, *,
+            when: date | None = None, text: str | None = None, result: str | None = None,
+            until: date | None = None, title: str | None = None, delete: bool = False,
+            today: date | None = None, by: str | None = None) -> tuple[Item, str]:
+    """Fix or delete a log entry, history event or enclosure, or change the origin.
+    Returns the item and a description of the correction."""
+    today = today or date.today()
+    if what != "origin" and n is None:
+        raise ValueError(f"Which {what}? Use the numbers shown for the item")
+    if what == "origin" and when is None and not delete:
+        raise ValueError("Give the new origin date (or delete it)")
+
+    def mutate(item: Item) -> str:
+        """Apply the correction; returns its description."""
+        if what == "log":
+            return item.correct_log(n, today, when=when, text=text, delete=delete)
+        if what == "event":
+            return item.correct_event(n, today, when=when, delete=delete, result=result,
+                                      until=until.isoformat() if until else None)
+        if what == "enclosure":
+            if delete:
+                return store.remove_enclosure(item, n, today)
+            return item.correct_enclosure_title(n, title, today)
+        if what == "origin":
+            return item.correct_origin(None if delete else when, today)
+        raise ValueError(f"Can't correct {what!r}: use log, event, enclosure or origin")
+
+    return edit(store, item_id, "correction", mutate, by)
+
+
+def add_note(store: Store, d: date, text: str) -> ReportRecord:
+    """Add a line to a report's notes box ("- " is added unless it's already a bullet)."""
+    line = text if text.lstrip().startswith(("-", "*")) else f"- {text}"
+    return _edit_notes(store, d, "note added", lambda old: old.rstrip("\n") + "\n" + line if old else line)
+
+
+def set_notes(store: Store, d: date, notes: str) -> ReportRecord:
+    """Replace a report's whole notes box."""
+    return _edit_notes(store, d, "notes edited", lambda old: notes.replace("\r\n", "\n").strip("\n"))
+
+
+def _edit_notes(store: Store, d: date, message: str, change: Callable[[str], str]) -> ReportRecord:
+    """Rewrite report `d`'s notes with `change`, refusing a report that has been issued."""
+    with store.change(f"report {d}: {message}"):
+        rec = store.report(d)
+        if rec.issued:
+            raise ValueError(f"The {d:%m/%d/%Y} report has already been issued")
+        rec.notes = change(rec.notes)
+        store.save_report(rec)
+    return rec
+
+
+def issue(store: Store, d: date, sheets: str | None = None, enclosures: bool | None = None,
+          force: bool = False) -> tuple[ReportRecord, list[str]]:
+    """Render the report dated `d`, store its PDF and mark it issued.
+    Returns the record and any warnings from building the PDF."""
+    if (issued := store.report(d).issued) and not force:
+        raise ValueError(f"The {d:%m/%d/%Y} report was already issued at {issued}")
+    with store.change(f"report {d}: issued"):
+        summary = build_summary(store, d)
+        pdf, warnings = render_pdf(store, d, sheets, enclosures, summary)
+        rec = store.report(d)
+        rec.issued = datetime.now().isoformat(timespec="seconds")
+        rec.rows = [r.record() for r in summary.rows()]
+        store.save_report(rec, pdf)
+    return rec, warnings

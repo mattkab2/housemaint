@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tag, evolution %}
+{% block title %}Overview · Maintenance{% endblock %}
+{% block content %}
+{% set days = (summary.date - today).days %}
+<div class="banner">
+  <svg class="i"><use href="#i-reports"/></svg>
+  <div class="grow">Next report: <strong>{{ summary.date.strftime('%A, %B ') ~ summary.date.day }}</strong>
+    <span class="muted">({{ 'today' if days == 0 else 'in %d day%s' % (days, '' if days == 1 else 's') }}). It shows changes since {{ summary.window_start|short }}.</span></div>
+  <a class="btn tonal" href="{{ url_for('reports') }}">Open report</a>
+</div>
+{% if missed %}
+<div class="banner">
+  <span class="chip warn">Missed</span>
+  <div class="grow">The {{ missed[0]|long }} report was never issued. It can still be printed, showing the log as it stood then.</div>
+  <a class="btn tonal" href="{{ url_for('reports', d=missed[0].isoformat()) }}">Open it</a>
+</div>
+{% endif %}
+
+{% for p, sec in summary.sections.items() %}
+<section class="list" aria-labelledby="sec-{{ p }}">
+  <header><h2 id="sec-{{ p }}">{{ sec.category.name }}</h2><span class="faint">{{ sec.rows|length }} on the report</span></header>
+  {% if sec.rows %}
+  <table class="fixed">
+    <thead><tr><th>Item</th><th>Title</th><th class="w-evo">Evolution</th><th class="w-last">{{ sec.category.last_column }}</th></tr></thead>
+    <tbody>
+    {% for r in sec.rows %}
+    {% set href = url_for('overview', item=r.item.id) %}
+    <tr class="link{{ ' selected' if panel and panel.item.id == r.item.id }}{{ ' overdue' if r.overdue }}" data-href="{{ href }}">
+      <td>{{ tag(r.item) }}</td>
+      <td class="title"><a class="rowlink" href="{{ href }}">{{ r.item.title }}</a></td>
+      <td>{{ evolution(r.evolution, r.overdue) }}</td>
+      <td class="muted">{{ r.item.last_cell }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Nothing in this section is on the next report.</p>
+  {% endif %}
+</section>
+{% endfor %}
+
+{% if summary.paused %}
+<section class="list">
+  <details class="more">
+    <summary>Off the report: {{ summary.paused|length }} deferred or delayed</summary>
+    <table><tbody>
+    {% for item, p in summary.paused %}
+    {% set href = url_for('overview', item=item.id) %}
+    <tr class="link" data-href="{{ href }}">
+      <td>{{ tag(item) }}</td>
+      <td class="title"><a class="rowlink" href="{{ href }}">{{ item.title }}</a></td>
+      <td class="muted">{{ 'Delayed until ' ~ p.until|long if p.kind == 'delayed' else 'Deferred since ' ~ p.since|long }}</td>
+    </tr>
+    {% endfor %}
+    </tbody></table>
+  </details>
+</section>
+{% endif %}
+{% endblock %}

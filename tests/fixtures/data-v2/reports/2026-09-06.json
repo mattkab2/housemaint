@@ -1,0 +1,78 @@
+{
+  "date": "2026-09-06",
+  "notes": "- Ongoing maintenance being organized. Sheet not printed yet.",
+  "issued": "2026-09-06T00:00:00",
+  "pdf": null,
+  "rows": [
+    {
+      "id": "R002",
+      "title": "Patch Foundation Crack",
+      "evolution": "No Change",
+      "last": "04/17/26",
+      "overdue": false
+    },
+    {
+      "id": "R004",
+      "title": "Regrade Window Well",
+      "evolution": "No Change",
+      "last": "04/17/26",
+      "overdue": false
+    },
+    {
+      "id": "R006",
+      "title": "Trace Tripping Kitchen Outlet",
+      "evolution": "No Change",
+      "last": "04/17/26",
+      "overdue": false
+    },
+    {
+      "id": "R009",
+      "title": "Downspout Extensions",
+      "evolution": "No Change",
+      "last": "04/17/26",
+      "overdue": false
+    },
+    {
+      "id": "R010",
+      "title": "Ceiling Crack Repair",
+      "evolution": "No Change",
+      "last": "06/27/26",
+      "overdue": false
+    },
+    {
+      "id": "R012",
+      "title": "Kitchen Sink Drain",
+      "evolution": "Updated",
+      "last": "08/23/26",
+      "overdue": false
+    },
+    {
+      "id": "R013",
+      "title": "Laundry Shelf",
+      "evolution": "No Change",
+      "last": "08/23/26",
+      "overdue": false
+    },
+    {
+      "id": "Q001",
+      "title": "Whole-House Fan",
+      "evolution": "No Change",
+      "last": "04/17/26",
+      "overdue": false
+    },
+    {
+      "id": "Q003",
+      "title": "Garden Shed Power",
+      "evolution": "No Change",
+      "last": "06/07/26",
+      "overdue": false
+    },
+    {
+      "id": "P001",
+      "title": "Interior Touch-Ups",
+      "evolution": "Added Info",
+      "last": "As Needed",
+      "overdue": false
+    }
+  ]
+}

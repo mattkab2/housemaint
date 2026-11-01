@@ -1,0 +1,766 @@
+\documentclass[12pt]{article}
+\usepackage[letterpaper,margin=0.5in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.92]{helvet}
+\usepackage[table]{xcolor}
+\usepackage{array,tabularx,longtable}
+\usepackage{pdflscape}
+\usepackage{pdfpages}
+
+\definecolor{hdr}{HTML}{B2B2B2}
+\definecolor{alt}{HTML}{EEEEEE}
+\definecolor{bar}{HTML}{E6E6E6}
+
+\pagestyle{empty}
+\frenchspacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\pdfinfo{/Title (Biweekly Maintenance Record 04/18/2027)}
+
+% Tight lists, like the LibreOffice notes box.
+\renewcommand{\labelitemii}{$\circ$}
+\setlength{\leftmargini}{1.6em}
+\setlength{\leftmarginii}{1.4em}
+\makeatletter
+\def\@listI{\leftmargin\leftmargini \topsep 2pt \partopsep 0pt \parsep 0pt \itemsep 0pt}
+\def\@listii{\leftmargin\leftmarginii \labelwidth\leftmarginii \advance\labelwidth-\labelsep
+  \topsep 0pt \partopsep 0pt \parsep 0pt \itemsep 0pt}
+\let\@listi\@listI
+\newcommand{\compactlists}{\let\@listi\@listI}
+% Sheet footer: item, report date, page x of y.
+\newcommand{\sheetfoot}{}
+\def\ps@sheet{\let\@oddhead\@empty\let\@evenhead\@empty
+  \def\@oddfoot{\sffamily\footnotesize\sheetfoot}\let\@evenfoot\@oddfoot}
+\makeatother
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\newcommand{\titlebar}[1]{%
+  \noindent{\setlength{\fboxsep}{2pt}\setlength{\fboxrule}{0.6pt}%
+  \fcolorbox{black}{bar}{\makebox[\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax][c]{%
+    \sffamily\bfseries\strut #1}}}\par}
+\newcommand{\tickbox}{\raisebox{-0.5pt}{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.6pt}%
+  \fbox{\rule{0pt}{8pt}\rule{8pt}{0pt}}}}
+\newcommand{\sheetheading}[1]{\vspace{14pt}\textbf{#1}\par}
+
+\newlength{\colwidth}
+\newlength{\colgap}
+\newlength{\blockgap}
+\newlength{\notesheight}
+\newsavebox{\leftcol}
+\newsavebox{\rightcol}
+
+
+
+
+\begin{document}
+
+%% ---------------------------------------------------------------- summary
+\begin{landscape}
+\titlebar{Biweekly Maintenance Record}
+\vspace{12pt}
+\textbf{Date:}\quad 04/18/2027\par
+\vspace{12pt}
+
+\setlength{\colgap}{0.22in}
+\setlength{\blockgap}{14pt}
+\setlength{\colwidth}{\dimexpr(\linewidth-\colgap)/2\relax}
+\setlength{\tabcolsep}{2.5pt}
+\setlength{\arrayrulewidth}{0.5pt}
+\renewcommand{\arraystretch}{0.98}
+\sffamily
+
+\sbox{\leftcol}{\begin{minipage}[t]{\colwidth}
+\begin{tabularx}{\colwidth}[t]{|L{0.42in}|Y|L{0.98in}|L{1.0in}|}
+\hline
+\rowcolor{hdr}\multicolumn{4}{|l|}{Corrective Maintenance}\\
+\hline
+Item & Title & Evolution & Origin Date\\
+\hline
+\rowcolor{alt}\mbox{R005} & Basement Door & Reopened & 04/17/26\\
+\hline
+\mbox{R006} & Kitchen Circuit Survey & No Change & 04/17/26\\
+\hline
+\rowcolor{alt}\mbox{R009} & Downspout Extensions & No Change & 04/17/26\\
+\hline
+\mbox{R010} & Ceiling Crack Repair & No Change & 06/27/26\\
+\hline
+\rowcolor{alt}\mbox{R011} & Carpenter Ants & No Change & 07/11/26\\
+\hline
+\mbox{R015} & Porch Railing & No Change & 10/04/26\\
+\hline
+\rowcolor{alt}\mbox{R016} & Water Heater Anode & No Change & 10/04/26\\
+\hline
+ & & & \\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+ & & & \\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+ & & & \\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+ & & & \\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+\end{tabularx}%
+
+\par\vspace{\blockgap}
+\begin{tabularx}{\colwidth}[t]{|L{0.42in}|Y|L{0.98in}|L{1.0in}|}
+\hline
+\rowcolor{hdr}\multicolumn{4}{|l|}{Proactive Maintenance}\\
+\hline
+Item & Title & Evolution & Origin Date\\
+\hline
+\rowcolor{alt}\mbox{Q001} & Whole-House Fan & No Change & 04/17/26\\
+\hline
+\mbox{Q003} & Garden Shed Power & No Change & 06/07/26\\
+\hline
+\rowcolor{alt}\mbox{Q005} & Rain Barrel & No Change & 10/04/26\\
+\hline
+\mbox{Q006} & Basement Shelving & No Change & 05/06/26\\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+ & & & \\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+ & & & \\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+ & & & \\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+\end{tabularx}%
+
+\end{minipage}%
+}
+\sbox{\rightcol}{%
+\begin{minipage}[t]{\colwidth}
+\begin{tabularx}{\colwidth}[t]{|L{0.75in}|Y|L{0.88in}|L{0.86in}|}
+\hline
+\rowcolor{hdr}\multicolumn{4}{|l|}{Ongoing Maintenance}\\
+\hline
+Item & Title & Evolution & Scheduling\\
+\hline
+\rowcolor{alt}\mbox{P-APPL01} & Refrigerator Coil Cleaning & Due & Fa/Sp\\
+\hline
+\mbox{P-EXTR01} & Window Caulk Check & Due & Sp\\
+\hline
+\rowcolor{alt}\textbf{\mbox{P-HVAC01}} & \textbf{Furnace Tune-Up} & \textbf{Scheduling} & \textbf{Fa/Sp}\\
+\hline
+\textbf{\mbox{P-PLMB01}} & \textbf{Outdoor Faucet Winterization} & \textbf{In Progress} & \textbf{Fa}\\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+ & & & \\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+ & & & \\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+ & & & \\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+ & & & \\
+\hline
+\rowcolor{alt} & & & \\
+\hline
+\end{tabularx}%
+
+\par\vspace{3pt}{\footnotesize Bold rows: past their season or due date and not yet completed.}
+\end{minipage}%
+}
+\setlength{\notesheight}{\dimexpr\ht\leftcol+\dp\leftcol-\ht\rightcol-\dp\rightcol-\blockgap-1.2pt-8pt\relax}
+\ifdim\notesheight<1in \setlength{\notesheight}{1in}\fi
+\noindent\usebox{\leftcol}\hfill
+\begin{minipage}[t]{\colwidth}
+\usebox{\rightcol}\par\vspace{\blockgap}
+{\setlength{\fboxsep}{4pt}\setlength{\fboxrule}{0.6pt}%
+\fbox{\parbox[t][\notesheight][t]{\dimexpr\colwidth-8pt-1.2pt\relax}{%
+  \rmfamily\small\compactlists
+  \textbf{Notes and Comments:}\par
+  
+}}}
+\end{minipage}
+\end{landscape}
+
+%% ---------------------------------------------------------------- sheets
+\newgeometry{left=0.5in,right=0.5in,top=0.5in,bottom=0.85in,footskip=0.4in}
+\pagestyle{sheet}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{R005}\enspace Basement Door\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:R005}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{R005}\hspace{1.4em}Basement Door\hfill 04/17/2026\hspace{3pt}}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+04/17/26 & Basement door rubs at the top corner\\
+\hline
+\rowcolor{alt}05/29/26 & Hinge screws replaced with longer ones\\
+\hline
+10/02/26 & Door still sticks in humid weather\\
+\hline
+\rowcolor{alt}10/09/26 & Door planed and repainted\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+The basement door sticks at the top corner, worst in summer. The hinges were loose and have been tightened; the door itself still needs planing.\par
+
+\sheetheading{Next Steps:}
+
+
+\par\label{sheetend:R005}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{R006}\enspace Kitchen Circuit Survey\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:R006}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{R006}\hspace{1.4em}Kitchen Circuit Survey\hfill 04/17/2026\hspace{3pt}}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+04/17/26 & Kitchen outlet by the sink trips its breaker\\
+\hline
+\rowcolor{alt}06/22/26 & Mapped which outlets share the kitchen circuits\\
+\hline
+08/03/26 & Electrician visit for the porch light; kitchen not looked at\\
+\hline
+\rowcolor{alt}10/04/26 & Item renamed to cover the whole kitchen\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+This item was renamed to cover the whole kitchen.\par
+\medskip
+The goal:\\
+1. Map every kitchen outlet to its breaker.\\
+2. Find why the sink outlet trips.\\
+3. Decide whether the counter needs another circuit.\par
+\medskip
+Related: Q003 needs a circuit too.\par
+
+\sheetheading{Next Steps:}
+
+
+\par\label{sheetend:R006}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{R009}\enspace Downspout Extensions\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:R009}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{R009}\hspace{1.4em}Downspout Extensions\hfill 04/17/2026\hspace{3pt}}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+04/17/26 & Downspouts empty against the foundation\\
+\hline
+\rowcolor{alt}06/14/26 & Extensions bought for the two back corners\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+The back downspouts empty right against the foundation. Extensions should carry the water at least four feet out.\par
+
+\sheetheading{Next Steps:}
+
+
+\par\label{sheetend:R009}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{R010}\enspace Ceiling Crack Repair\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:R010}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{R010}\hspace{1.4em}Ceiling Crack Repair\hfill 06/27/2026\hspace{3pt}}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+06/27/26 & Crack in the living room ceiling along a seam\\
+\hline
+\rowcolor{alt}06/27/26 & Loose tape cut out\\
+\hline
+07/31/26 & First coat of compound\\
+\hline
+\rowcolor{alt}08/02/26 & Second coat of compound\\
+\hline
+08/22/26 & Sanded and primed\\
+\hline
+\rowcolor{alt}10/02/26 & Painted; slight color mismatch\\
+\hline
+10/03/26 & Touched up the whole ceiling panel\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+A seam in the living room ceiling has cracked along its length. The tape has come loose and needs to be cut out, re-taped and finished.\par
+
+\sheetheading{Next Steps:}
+Repaint the panel next to it if the color still shows.\par
+
+\par\label{sheetend:R010}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{R011}\enspace Carpenter Ants\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:R011}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{R011}\hspace{1.4em}Carpenter Ants\hfill 07/11/2026\hspace{3pt}}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+07/11/26 & Ants seen along the kitchen baseboard\\
+\hline
+\rowcolor{alt}07/13/26 & Bait stations placed\\
+\hline
+07/26/26 & No ants for two weeks\\
+\hline
+\rowcolor{alt}08/22/26 & Bait stations removed\\
+\hline
+09/30/26 & Ants seen again near the back door\\
+\hline
+\rowcolor{alt}10/03/26 & New bait stations placed by the back door\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+Carpenter ants along the kitchen baseboard and near the back door. Bait first; a professional if they come back.\par
+
+\sheetheading{Next Steps:}
+Check the bait stations weekly.\par
+
+\par\label{sheetend:R011}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{R015}\enspace Porch Railing\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:R015}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{R015}\hspace{1.4em}Porch Railing\hfill 10/04/2026\hspace{3pt}}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+10/04/26 & Porch railing post wobbles at the base\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+One porch railing post wobbles where it meets the deck boards. The bolts may need tightening, or the post may need a new bracket.\par
+
+\sheetheading{Next Steps:}
+
+
+\par\label{sheetend:R015}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{R016}\enspace Water Heater Anode\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:R016}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{R016}\hspace{1.4em}Water Heater Anode\hfill 10/04/2026\hspace{3pt}}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+10/04/26 & Water heater is eight years old; anode never checked\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+The water heater's anode rod has never been checked. A worn anode shortens the tank's life.\par
+
+\sheetheading{Next Steps:}
+
+
+\par\label{sheetend:R016}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{Q001}\enspace Whole-House Fan\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:Q001}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{Q001}\hspace{1.4em}Whole-House Fan\hfill 04/17/2026\hspace{3pt}}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+04/17/26 & Looked at whole-house fans for the upstairs hallway\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+A whole-house fan would cool the upstairs on summer evenings.\par
+
+\sheetheading{Next Steps:}
+Measure the hallway ceiling joists and get a quote.\par
+
+\par\label{sheetend:Q001}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{Q003}\enspace Garden Shed Power\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:Q003}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{Q003}\hspace{1.4em}Garden Shed Power\hfill 06/07/2026\hspace{3pt}}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+06/07/26 & Planned a circuit to the garden shed\\
+\hline
+\rowcolor{alt}06/22/26 & Measured the trench route\\
+\hline
+06/27/26 & Bought conduit and wire\\
+\hline
+\rowcolor{alt}07/10/26 & Trench dug halfway\\
+\hline
+07/10/26 & Trench finished\\
+\hline
+\rowcolor{alt}07/16/26 & Conduit laid\\
+\hline
+07/26/26 & Wire pulled\\
+\hline
+\rowcolor{alt}08/01/26 & Shed outlet box mounted\\
+\hline
+10/04/26 & Waiting on the electrician for the panel end\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+Run power to the garden shed for a light and an outlet. A trench from the house, conduit, and a new breaker in the panel.\par
+
+\sheetheading{Next Steps:}
+Book the electrician for the panel connection.\par
+
+\par\label{sheetend:Q003}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{Q005}\enspace Rain Barrel\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:Q005}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{Q005}\hspace{1.4em}Rain Barrel\hfill 10/04/2026\hspace{3pt}}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+10/04/26 & Picked a spot for a rain barrel by the garden\\
+\hline
+\rowcolor{alt}10/04/26 & Bought a diverter kit\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+Collect roof water for the vegetable garden with a rain barrel on the back downspout.\par
+
+\sheetheading{Next Steps:}
+
+
+\par\label{sheetend:Q005}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{Q006}\enspace Basement Shelving\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:Q006}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{Q006}\hspace{1.4em}Basement Shelving\hfill 05/06/2026\hspace{3pt}}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+10/04/26 & Sketched shelving for the basement storage wall\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+Build shelving along the basement storage wall to get boxes off the floor.\par
+
+\sheetheading{Next Steps:}
+
+
+\par\label{sheetend:Q006}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{P-APPL01}\enspace Refrigerator Coil Cleaning\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:P-APPL01}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{P-APPL01}\hspace{1.4em}Refrigerator Coil Cleaning\hfill \hspace{3pt}}\par
+\vspace{8pt}
+{\small\hspace{3pt}\textbf{Schedule:} Fall, Spring\qquad \textbf{Round:} Spring 2027\qquad \textbf{Status:} Due}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+&\\
+\hline
+\rowcolor{alt}&\\
+\hline
+&\\
+\hline
+\end{longtable}}
+
+\sheetheading{Past Rounds:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{1.45in}|L{0.78in}|L{\dimexpr\linewidth-0.5in-1.45in-0.78in-6\tabcolsep-4\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Round & Closed & Result\\
+\hline
+\endhead
+Fall 2026 & 10/04/26 & \\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+
+
+\sheetheading{Next Steps:}
+
+
+\par\label{sheetend:P-APPL01}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{P-EXTR01}\enspace Window Caulk Check\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:P-EXTR01}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{P-EXTR01}\hspace{1.4em}Window Caulk Check\hfill 10/09/2026\hspace{3pt}}\par
+\vspace{8pt}
+{\small\hspace{3pt}\textbf{Schedule:} Spring\qquad \textbf{Round:} Spring 2027\qquad \textbf{Status:} Due}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+&\\
+\hline
+\rowcolor{alt}&\\
+\hline
+&\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+
+
+\sheetheading{Next Steps:}
+
+
+\sheetheading{Procedure:}
+\begin{list}{\tickbox}{\setlength{\leftmargin}{1.7em}\setlength{\labelwidth}{1.2em}\setlength{\labelsep}{0.5em}%
+  \setlength{\topsep}{4pt}\setlength{\itemsep}{3pt}\setlength{\parsep}{0pt}}
+\item Walk around the house and look at the caulk on every window
+\item Note any gaps or cracks
+\item Cut out failed caulk
+\item Recaulk with exterior-grade sealant
+\item Photograph each side of the house
+\end{list}
+\sheetheading{Reference:}
+Sealant: exterior polyurethane, white\\
+Last full recaulk: before the house was bought\par
+
+\par\label{sheetend:P-EXTR01}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{P-HVAC01}\enspace Furnace Tune-Up\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:P-HVAC01}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{P-HVAC01}\hspace{1.4em}Furnace Tune-Up\hfill \hspace{3pt}}\par
+\vspace{8pt}
+{\small\hspace{3pt}\textbf{Schedule:} Fall, Spring\qquad \textbf{Round:} Fall 2026\qquad \textbf{Status:} Scheduling, overdue since 12/20/26}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+&\\
+\hline
+\rowcolor{alt}&\\
+\hline
+&\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+
+
+\sheetheading{Next Steps:}
+
+
+\par\label{sheetend:P-HVAC01}
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{P-PLMB01}\enspace Outdoor Faucet Winterization\hfill Report 04/18/2027\enspace\textbullet\enspace Page \thepage\ of \pageref{sheetend:P-PLMB01}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{P-PLMB01}\hspace{1.4em}Outdoor Faucet Winterization\hfill \hspace{3pt}}\par
+\vspace{8pt}
+{\small\hspace{3pt}\textbf{Schedule:} Fall\qquad \textbf{Round:} Fall 2026\qquad \textbf{Status:} In Progress, overdue since 12/20/26}\par
+\vspace{2pt}
+\sheetheading{Log:}
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{1.0}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{|L{0.68in}|L{\dimexpr\linewidth-0.5in-0.68in-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\rowcolor{hdr}Date & Log Entry\\
+\hline
+\endhead
+&\\
+\hline
+\rowcolor{alt}&\\
+\hline
+&\\
+\hline
+\end{longtable}}
+
+
+\sheetheading{Comments:}
+
+
+\sheetheading{Next Steps:}
+
+
+\par\label{sheetend:P-PLMB01}
+
+\end{document}

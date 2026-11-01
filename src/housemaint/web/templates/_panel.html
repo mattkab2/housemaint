@@ -1,0 +1,209 @@
+{% from "_macros.html" import tag, evolution %}
+{% set it = panel.item %}{% set s = panel.s %}{% set tab = panel.tab %}
+{% set idle = it.recurring and it.schedule.kind == 'as_needed' and not s.round and not s.closed and not panel.pause %}
+<aside class="panel" aria-label="{{ it.id }} {{ it.title }}">
+  <header>
+    <div class="titleline">
+      {{ tag(it) }}<h2>{{ it.title }}</h2>
+      <a class="iconbtn" href="{{ panel.close_url }}" data-close-panel aria-label="Close"><svg class="i"><use href="#i-close"/></svg></a>
+    </div>
+    <dl class="facts">
+      <dt>Origin</dt>
+      <dd>{{ it.origin|long if it.origin else 'Not set' }}
+        <button class="iconbtn" style="width:24px;height:24px;vertical-align:middle" data-correct="origin" data-date="{{ it.origin.isoformat() if it.origin }}" aria-label="Change origin date"><svg class="i" style="width:15px;height:15px"><use href="#i-edit"/></svg></button></dd>
+      {% if it.recurring %}
+      <dt>Type</dt><dd>{{ types.get(it.type_code, it.type_code) }}</dd>
+      {% if it.consumables %}<dt>Consumables</dt><dd>{% for c in it.consumables %}{{ c.name }}{% if c.part %} <span class="muted">({{ c.part }})</span>{% endif %}{{ '' if loop.last else ', ' }}{% endfor %}</dd>{% endif %}
+      <dt>Repeats</dt><dd>{{ it.schedule.describe() }} <a href="{{ url_for('schedules', edit=it.id) }}" style="margin-left:6px">Change</a></dd>
+      {% if s.round and not s.closed %}<dt>This round</dt><dd>{{ s.round.label }}{% if s.status %}, {{ STATUSES[s.status]|lower }}{% endif %}</dd>
+      {% elif idle %}<dt>This round</dt><dd><span class="muted">None open until it's needed</span></dd>{% endif %}
+      {% if s.done %}<dt>Last done</dt><dd>{{ s.done[-1].closed|long }}{% if s.done[-1].skipped %} (skipped){% endif %}</dd>{% endif %}
+      {% endif %}
+      <dt>Next report</dt><dd>{% if panel.row %}{{ evolution(panel.row.evolution, panel.row.overdue) }}{% else %}<span class="muted">Not listed</span>{% endif %}</dd>
+      {% if panel.pause %}<dt>Paused</dt><dd>{{ 'Delayed until ' ~ panel.pause.until|long if panel.pause.kind == 'delayed' else 'Deferred since ' ~ panel.pause.since|long }}</dd>{% endif %}
+      {% if s.closed %}<dt>Closed</dt><dd>{{ s.closed[0]|capitalize }} {{ s.closed[1]|long }}</dd>{% endif %}
+      {% if panel.related %}<dt>Related</dt>
+      <dd class="related">{% for o in panel.related %}
+        <span class="rel"><a href="{{ panel.item_url(o.id) }}">{{ tag(o) }}<span>{{ o.title }}</span></a>
+          <form method="post" action="{{ url_for('link', item_id=it.id) }}">
+            <input type="hidden" name="next" value="{{ request.full_path }}"><input type="hidden" name="other" value="{{ o.id }}">
+            <button class="iconbtn" name="remove" value="1" aria-label="Unlink {{ o.id }}" title="Unlink {{ o.id }}"><svg class="i"><use href="#i-close"/></svg></button>
+          </form></span>
+      {% endfor %}</dd>{% endif %}
+    </dl>
+    <div class="row">
+      {% if s.closed %}
+        <button class="btn tonal small" data-event="reopen">Reopen</button>
+      {% elif panel.pause %}
+        <button class="btn tonal small" data-event="resume">Resume</button>
+        <button class="btn small" data-event="complete">Complete</button>
+      {% elif idle %}
+        <form method="post" action="{{ url_for('status', item_id=it.id) }}" class="row">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button class="btn tonal small" name="status" value="in_progress">Start</button>
+          <button class="btn small" name="status" value="scheduling">Needs scheduling</button>
+        </form>
+        <button class="btn small" data-event="complete">Record it done</button>
+      {% else %}
+        <button class="btn tonal small" data-event="complete">Complete</button>
+        {% if it.recurring %}<button class="btn small" data-event="skip">Skip round</button>{% endif %}
+        <button class="btn small" data-event="defer">Defer</button>
+        <button class="btn small" data-event="delay">Delay</button>
+      {% endif %}
+      <details class="menu" style="position:relative">
+        <summary class="btn text small" style="list-style:none">More<svg class="i" style="width:16px"><use href="#i-chevron"/></svg></summary>
+        <div class="menulist">
+          {% if it.recurring and not s.closed and not panel.pause and not idle %}
+          <form method="post" action="{{ url_for('status', item_id=it.id) }}" style="display:grid;gap:4px">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <button class="btn text small" name="status" value="scheduling">Mark as scheduling</button>
+            <button class="btn text small" name="status" value="in_progress">Mark as in progress</button>
+          </form>
+          {% endif %}
+          {% if it.recurring and s.done and not s.closed %}<button class="btn text small" data-event="reopen">Reopen last round</button>{% endif %}
+          {% if not s.closed %}<button class="btn text small danger" data-event="cancel">Cancel item</button>{% endif %}
+          <button class="btn text small" data-open="#link-dialog">Link to another item</button>
+          <button class="btn text small" data-open="#rename-dialog">Rename</button>
+        </div>
+      </details>
+    </div>
+  </header>
+  <div class="body">
+    <nav class="tabs" aria-label="Item sections">
+      {% for key, label in (('log', 'Log'), ('notes', 'Notes'), ('files', 'Files' ~ (' (%d)' % it.enclosures|length if it.enclosures else '')), ('history', 'History')) %}
+      <a href="{{ panel.tab_url(key) }}" {% if tab == key %}aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    {% if tab == 'log' %}
+    <form method="post" action="{{ url_for('add_log', item_id=it.id) }}" style="display:grid;gap:8px">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <textarea name="text" rows="2" style="min-height:64px" placeholder="What happened?" aria-label="New log entry" required data-submit-on-enter></textarea>
+      <div class="row"><input type="date" name="date" value="{{ today.isoformat() }}" aria-label="Date"><span class="grow faint small keyhint">Enter to add, Shift+Enter for a new line</span><button class="btn filled small">Add entry</button></div>
+    </form>
+    <div class="entries">
+      {% for n, e in panel.log %}
+      <div class="entry">
+        <span class="when">{{ e.date|short }}</span>
+        <div><div class="pre">{{ e.entry }}</div>{% if e.by %}<div class="by">{{ e.by }}</div>{% endif %}</div>
+        <div class="tools"><button class="iconbtn" data-correct="log" data-n="{{ n }}" data-date="{{ e.date.isoformat() }}" data-text="{{ e.entry }}" aria-label="Edit entry"><svg class="i"><use href="#i-edit"/></svg></button></div>
+      </div>
+      {% else %}
+      <p class="muted">No log entries yet. Add the first one above.</p>
+      {% endfor %}
+    </div>
+
+    {% elif tab == 'notes' %}
+    {% for name, label in TEXT_FIELDS.items() %}
+    <form method="post" action="{{ url_for('text', item_id=it.id) }}" style="display:grid;gap:6px">
+      <input type="hidden" name="next" value="{{ request.full_path }}"><input type="hidden" name="field" value="{{ name }}">
+      <label class="field">{{ label }}{% if name == 'procedure' %} <span class="faint">(one step per line; printed with tick boxes)</span>{% elif name in ('comments', 'next_steps') %} <span class="faint">(for this period)</span>{% endif %}
+        <textarea name="text" rows="{{ 5 if name == 'comments' else 3 }}">{{ it[name] }}</textarea></label>
+      <div><button class="btn small">Save {{ label|lower }}</button></div>
+    </form>
+    {% endfor %}
+    <p class="faint small">Lines starting with "- " print as bullets; a blank line starts a new paragraph.</p>
+
+    {% elif tab == 'files' %}
+    <form method="post" action="{{ url_for('upload', item_id=it.id) }}" enctype="multipart/form-data" style="display:grid;gap:8px">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <input type="file" name="file" multiple required aria-label="Files to attach">
+      <div class="row"><input type="text" name="title" placeholder="Title (optional)" class="grow" aria-label="Title"><button class="btn filled small"><svg class="i"><use href="#i-upload"/></svg>Attach</button></div>
+      <span class="faint small">PDFs and photos added this period print behind the item's sheet.</span>
+    </form>
+    <div class="entries">
+      {% for e in it.enclosures %}
+      <div class="entry">
+        <span class="when">{{ e.added|short }}</span>
+        <div><a href="{{ url_for('enclosure', item_id=it.id, n=loop.index) }}" target="_blank">{{ e.title }}</a><div class="by">{{ e.file.split('/')[-1] }}</div></div>
+        <div class="tools"><button class="iconbtn" data-correct="enclosure" data-n="{{ loop.index }}" data-title="{{ e.title }}" aria-label="Edit file"><svg class="i"><use href="#i-edit"/></svg></button></div>
+      </div>
+      {% else %}
+      <p class="muted">No files yet. Attach permits, receipts or photos above.</p>
+      {% endfor %}
+    </div>
+
+    {% else %}
+    {% if panel.next %}
+    <div><h2 style="font-size:14px">Coming up</h2><p class="muted" style="margin:4px 0 0">{% for r in panel.next %}{{ r.label }}{{ ', ' if not loop.last }}{% endfor %}</p></div>
+    {% endif %}
+    <div class="entries">
+      {% for n, e in panel.events %}
+      <div class="entry">
+        <span class="when">{{ e.date|short }}</span>
+        <div>{{ describe_event(e) }}{% if e.data.note and e.event != 'imported' %}<div class="by">{{ e.data.note }}</div>{% endif %}{% if e.data.by %}<div class="by">{{ e.data.by }}</div>{% endif %}</div>
+        <div class="tools"><button class="iconbtn" data-correct="event" data-n="{{ n }}" data-date="{{ e.date.isoformat() }}" data-kind="{{ e.event }}" data-result="{{ e.data.result or '' }}" data-until="{{ e.data.until or '' }}" aria-label="Edit event"><svg class="i"><use href="#i-edit"/></svg></button></div>
+      </div>
+      {% else %}
+      <p class="muted">Nothing has happened to this item yet.</p>
+      {% endfor %}
+    </div>
+    {% if panel.fixes %}
+    <details><summary class="muted small" style="cursor:pointer">{{ panel.fixes|length }} correction{{ 's' if panel.fixes|length > 1 }}</summary>
+      <div class="entries">{% for e in panel.fixes %}<div class="entry"><span class="when">{{ e.date|short }}</span><div class="small">{{ e.data.what }}{% if e.data.by %}<div class="by">{{ e.data.by }}</div>{% endif %}</div><span></span></div>{% endfor %}</div>
+    </details>
+    {% endif %}
+    {% endif %}
+  </div>
+</aside>
+
+<dialog id="event-dialog" aria-labelledby="event-title">
+  <h2 id="event-title">Complete</h2>
+  <form method="post" action="{{ url_for('event', item_id=it.id) }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <input type="hidden" name="verb" value="complete">
+    <div class="row">
+      <label class="field">Date<input type="date" name="date" value="{{ today.isoformat() }}" required></label>
+      <label class="field" data-verb-only="delay">Back on<input type="date" name="until"></label>
+    </div>
+    <label class="field"><span data-note-label>Note for the log (optional)</span><textarea name="log" rows="3"></textarea></label>
+    <div class="actions"><button type="button" class="btn text" data-close>Cancel</button><button class="btn filled" data-submit-label>Complete</button></div>
+  </form>
+</dialog>
+
+<dialog id="correct-dialog" aria-labelledby="correct-title">
+  <h2 id="correct-title">Edit</h2>
+  <form method="post" action="{{ url_for('correct', item_id=it.id) }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <input type="hidden" name="what"><input type="hidden" name="n"><input type="hidden" name="tab" value="{{ tab }}">
+    <label class="field" data-for="log event origin">Date<input type="date" name="date"></label>
+    <label class="field" data-for="log">Entry<textarea name="text" rows="3"></textarea></label>
+    <label class="field" data-for="result">Result<input type="text" name="result"></label>
+    <label class="field" data-for="until">Back on<input type="date" name="until"></label>
+    <label class="field" data-for="enclosure">Title<input type="text" name="title"></label>
+    <p class="faint small" style="margin:0">The change is noted in the item's history; reports already issued stay as printed.</p>
+    <div class="actions">
+      <button class="btn text danger" name="delete" value="1" data-for="log event enclosure origin" style="margin-right:auto">Delete</button>
+      <button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="link-dialog" aria-labelledby="link-title">
+  <h2 id="link-title">Link {{ it.id }} to</h2>
+  <form method="post" action="{{ url_for('link', item_id=it.id) }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <label class="field">Related item
+      <select name="other" required>
+        <option value="" disabled selected>Choose an item</option>
+        {% for p, choices in panel.link_choices %}<optgroup label="{{ CATEGORIES[p].name }}">
+          {% for o in choices %}<option value="{{ o.id }}">{{ o.id }} · {{ o.title }}</option>{% endfor %}
+        </optgroup>{% endfor %}
+      </select></label>
+    <p class="faint small" style="margin:0">Each item lists the other, on this page and on its printed sheet.</p>
+    <div class="actions">
+      <button type="button" class="btn text" data-new-linked style="margin-right:auto">New item instead</button>
+      <button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Link</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="rename-dialog" aria-labelledby="rename-title">
+  <h2 id="rename-title">Rename {{ it.id }}</h2>
+  <form method="post" action="{{ url_for('rename', item_id=it.id) }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <label class="field">Title<input type="text" name="title" value="{{ it.title }}" required></label>
+    <p class="faint small" style="margin:0">Shows as Renamed on the next report.</p>
+    <div class="actions"><button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Rename</button></div>
+  </form>
+</dialog>

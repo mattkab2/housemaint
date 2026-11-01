@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Maintenance{% endblock %}</title>
+{% if local_fonts %}<link rel="stylesheet" href="{{ url_for('static', filename='fonts/plex.css') }}">
+{% else %}<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body class="{{ 'with-panel' if panel }}" {% if new %}data-open-new="{{ new }}"{% endif %}>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-items" viewBox="0 0 24 24"><path d="M4 6h11M4 12h6M4 18h5"/><circle cx="16" cy="15" r="4"/><path d="M19 18l2.5 2.5"/></symbol>
+  <symbol id="i-schedules" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4M16 3v4M3.5 10h17M9 15.5l2 2 4-4"/></symbol>
+  <symbol id="i-reports" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+</svg>
+<div class="shell">
+  <nav class="rail" aria-label="Main">
+    <a href="{{ url_for('overview') }}" {% if page == 'overview' %}aria-current="page"{% endif %}><span class="pill"><svg class="i"><use href="#i-overview"/></svg></span>Overview</a>
+    <a href="{{ url_for('items') }}" {% if page == 'items' %}aria-current="page"{% endif %}><span class="pill"><svg class="i"><use href="#i-items"/></svg></span>Items</a>
+    <a href="{{ url_for('schedules') }}" {% if page == 'schedules' %}aria-current="page"{% endif %}><span class="pill"><svg class="i"><use href="#i-schedules"/></svg></span>Schedules</a>
+    <a href="{{ url_for('reports') }}" {% if page == 'reports' %}aria-current="page"{% endif %}><span class="pill"><svg class="i"><use href="#i-reports"/></svg></span>Reports</a>
+    <span class="version" title="housemaint version {{ version }}, data format {{ data_format }}">v{{ version }}</span>
+  </nav>
+  <div class="main">
+    <header class="topbar">
+      <form class="search" action="{{ url_for('items') }}" method="get" role="search">
+        <svg class="i"><use href="#i-search"/></svg>
+        <input type="search" name="q" id="search" value="{{ q or '' }}" placeholder="Search items and logs" aria-label="Search items and logs">
+      </form>
+      <button class="btn filled" type="button" data-open="#new-item" title="New item (N)"><svg class="i"><use href="#i-plus"/></svg>New item</button>
+      <span class="avatar" title="{{ user or 'Not signed in' }}">{{ initials }}</span>
+    </header>
+    <main class="content">{% block content %}{% endblock %}</main>
+  </div>
+</div>
+{% if panel %}{% include "_panel.html" %}{% endif %}
+{% include "_new_item.html" %}
+{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}
+<div class="snack {{ 'error' if messages|selectattr(0, 'equalto', 'error')|list }}" role="status">
+  {% for cat, m in messages %}<span>{{ m }}</span>{% endfor %}
+</div>
+{% endif %}{% endwith %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

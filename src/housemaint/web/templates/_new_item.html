@@ -1,0 +1,31 @@
+{% from "_macros.html" import schedule_fields, type_field with context %}
+<dialog id="new-item" aria-labelledby="new-item-title">
+  <h2 id="new-item-title">New item</h2>
+  <form method="post" action="{{ url_for('new_item') }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <div class="seg" role="radiogroup" aria-label="Type">
+      {% for p, label in (('R', 'Repair'), ('Q', 'Improvement'), ('P', 'Recurring task')) %}
+      <label><input type="radio" name="category" value="{{ p }}" {{ 'checked' if (new or 'R') == p }}><span class="tag {{ p }}" style="min-width:0;height:20px;font-size:11.5px">{{ p }}</span>{{ label }}</label>
+      {% endfor %}
+    </div>
+    <label class="field">Title<input type="text" name="title" required autocomplete="off" placeholder="Garage door opener sticks"></label>
+    <div data-show-when="category=P" style="display:grid;gap:12px">
+      {{ type_field() }}
+      {{ schedule_fields() }}
+      <label class="field" style="max-width:220px">Last done<input type="date" name="last_done"></label>
+    </div>
+    <div class="row">
+      <label class="field">Origin date<input type="date" name="origin" value="{{ today.isoformat() }}"></label>
+    </div>
+    {% if panel %}<label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="link_to" value="{{ panel.item.id }}" id="link-to-open">Link it to {{ panel.item.id }} ({{ panel.item.title }})</label>{% endif %}
+    <details>
+      <summary class="btn text small" style="display:inline-flex">Add a first log entry</summary>
+      <textarea name="first_log" rows="3" style="width:100%;margin-top:8px" placeholder="Noticed water staining under the window"></textarea>
+    </details>
+    <div class="actions">
+      <button type="button" class="btn text" data-close>Cancel</button>
+      <button type="submit" class="btn" name="another" value="1">Create and add another</button>
+      <button type="submit" class="btn filled">Create</button>
+    </div>
+  </form>
+</dialog>

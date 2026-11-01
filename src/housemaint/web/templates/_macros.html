@@ -1,0 +1,43 @@
+{% macro id_tag(id) %}<span class="tag {{ id[0] }}" title="{{ CATEGORIES[id[0]].name }}">{{ id }}</span>{% endmacro %}
+{% macro tag(item) %}{{ id_tag(item.id) }}{% endmacro %}
+
+{% macro evolution(text, overdue=False) %}
+{%- set quiet = text in ('No Change',) -%}
+<span class="chip {{ 'warn' if overdue or text == 'Overdue' else 'quiet' if quiet else 'change' if text in ('Created', 'Completed', 'Updated', 'Renamed', 'Reopened', 'Resumed', 'Skipped') else '' }}">{{ text }}</span>
+{%- endmacro %}
+
+{% macro type_field(current='') %}
+<label class="field" style="max-width:320px">Type <span class="faint">(part of the ID, e.g. P-HVAC01)</span>
+  <select name="type_code">
+    {% if not current %}<option value="" disabled selected>Choose a type</option>{% endif %}
+    {% for code, name in types.items() %}<option value="{{ code }}" {{ 'selected' if code == current }}>{{ code }} · {{ name }}</option>{% endfor %}
+  </select></label>
+{% endmacro %}
+
+{% macro schedule_fields(sched=None, prefix='') %}
+{# Repeat settings shared by the New item and Schedules dialogs. #}
+{% set kind = sched.kind if sched else 'seasonal' %}
+<div class="seg" role="radiogroup" aria-label="Repeats">
+  <label><input type="radio" name="kind" value="seasonal" {{ 'checked' if kind == 'seasonal' }}>By season</label>
+  <label><input type="radio" name="kind" value="interval" {{ 'checked' if kind == 'interval' }}>Every…</label>
+  <label><input type="radio" name="kind" value="annual" {{ 'checked' if kind == 'annual' }}>Yearly on</label>
+  <label><input type="radio" name="kind" value="as_needed" {{ 'checked' if kind == 'as_needed' }}>As needed</label>
+</div>
+<div data-show-when="kind=seasonal" class="checks" role="group" aria-label="Seasons">
+  {% for s in SEASONS %}<label><input type="checkbox" name="seasons" value="{{ s }}" {{ 'checked' if sched and sched.kind == 'seasonal' and s in sched.seasons }}>{{ NAMES[s] }}</label>{% endfor %}
+  <span class="faint small" style="align-self:center">Seasons start on the 21st</span>
+</div>
+<div data-show-when="kind=interval" class="row">
+  <label class="field">Every<input type="number" min="1" name="every" value="{{ sched.every if sched and sched.kind == 'interval' else 90 }}" style="width:90px"></label>
+  {% set unit = sched.unit if sched and sched.kind == 'interval' else 'days' %}
+  <label class="field">Unit<select name="unit">{% for u in UNITS %}<option value="{{ u }}" {{ 'selected' if u == unit }}>{{ u }}</option>{% endfor %}</select></label>
+  <label class="field">First due<input type="date" name="first_due" value="{{ sched.first_due.isoformat() if sched and sched.kind == 'interval' and sched.first_due else '' }}"></label>
+  <span class="faint small" style="flex-basis:100%">First due only matters until the task is first done; after that it repeats from each completion.</span>
+</div>
+<div data-show-when="kind=annual" class="row">
+  <label class="field">Due each year on<input type="date" name="yearly_on" value="{{ '%04d-%02d-%02d'|format(today.year, sched.month, sched.day) if sched and sched.kind == 'annual' else '' }}"></label>
+  <span class="faint small" style="align-self:end;padding-bottom:8px">Only the month and day are used</span>
+</div>
+<p data-show-when="kind=as_needed" class="faint small" style="margin:0">No calendar. It goes on the report when you mark it as scheduling or in progress, and drops off again once it's done.</p>
+<label data-show-when="kind!=as_needed" class="field" style="max-width:220px">Extra notice, in days<input type="number" min="0" name="notice" value="{{ sched.notice if sched else 0 }}"></label>
+{% endmacro %}

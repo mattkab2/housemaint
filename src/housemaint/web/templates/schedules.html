@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tag, schedule_fields, type_field with context %}
+{% block title %}Schedules · Maintenance{% endblock %}
+{% block content %}
+<div>
+  <h1>Schedules</h1>
+  <p class="muted" style="margin:4px 0 0;max-width:70ch">Every recurring task and the rules that set its future rounds. A change takes effect from the date you choose. Rounds already done keep their history, and the open round is worked out again from the last time it was done.</p>
+</div>
+<section class="list">
+  {% if rows %}
+  <table>
+    <thead><tr><th>Item</th><th>Title</th><th>Repeats</th><th>Extra notice</th><th>Last done</th><th>Current round</th><th>After that</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    {% set it, s = r.item, r.s %}
+    <tr class="{{ 'overdue' if r.overdue }}{{ ' selected' if editing and editing.id == it.id }}">
+      <td>{{ tag(it) }}</td>
+      <td class="title"><a class="rowlink" href="{{ url_for('overview', item=it.id) }}">{{ it.title }}</a></td>
+      <td>{{ it.schedule.text }}</td>
+      <td class="muted">{{ describe_days(it.schedule.notice) if it.schedule.notice else 'None' }}</td>
+      <td class="muted">{% if s.done %}{{ s.done[-1].closed|short }}{{ ' (skipped)' if s.done[-1].skipped }}{% else %}Not yet{% endif %}</td>
+      <td>
+        {% if s.closed %}<span class="chip">Retired {{ s.closed[1]|short }}</span>
+        {% elif s.pause and s.pause.kind == 'deferred' %}<span class="chip">Deferred</span>
+        {% elif s.pause %}<span class="chip">Delayed until {{ s.pause.until|short }}</span>
+        {% elif s.round %}
+          {{ s.round.label }}<br>
+          {% if r.overdue %}<span class="chip warn">Overdue since {{ s.round.deadline|short }}</span>
+          {% elif today < s.round.opens %}<span class="faint small">On reports from {{ s.round.opens|short }}</span>
+          {% else %}<span class="chip change">{{ STATUSES[s.status] if s.status else 'Open now' }}</span>{% endif %}
+        {% elif it.schedule.kind == 'as_needed' %}<span class="faint small">None until it's needed</span>
+        {% endif %}
+      </td>
+      <td class="muted small">{% for n in r.next %}{{ n.label.replace('Due ', '') }}<br>{% else %}<span class="faint">None</span>{% endfor %}</td>
+      <td><a class="btn small" href="{{ url_for('schedules', edit=it.id) }}"><svg class="i" style="width:16px"><use href="#i-edit"/></svg>Edit</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No recurring tasks yet. Create one with New item and choose Recurring task.</p>
+  {% endif %}
+</section>
+
+{% if editing %}
+<dialog id="schedule-dialog" data-autoopen aria-labelledby="schedule-title" style="width:min(640px, calc(100vw - 32px))">
+  <h2 id="schedule-title">{{ editing.id }} {{ editing.title }}</h2>
+  <form method="post" action="{{ url_for('schedule', item_id=editing.id) }}">
+    {{ type_field(editing.type_code) }}
+    <p class="faint small" style="margin:-6px 0 0">A new type gives the task a new ID; the old one keeps working, including on printed QR codes.</p>
+    {{ schedule_fields(editing.schedule) }}
+    <label class="field" style="max-width:220px">Takes effect on<input type="date" name="effective" value="{{ today.isoformat() }}" required></label>
+    <label class="field">Procedure <span class="faint">(one step per line; printed with tick boxes)</span><textarea name="procedure" rows="4">{{ editing.procedure }}</textarea></label>
+    <label class="field">Reference <span class="faint">(part numbers, sizes, contacts)</span><textarea name="reference" rows="3">{{ editing.reference }}</textarea></label>
+    <label class="field">Consumables <span class="faint">(replaced each time it's done; one per line, e.g. "Furnace filter: 16x25x1 MERV 8". Tasks with consumables are reported to Home Assistant.)</span><textarea name="consumables" rows="2" placeholder="Furnace filter: 16x25x1 MERV 8">{{ editing.consumables_text }}</textarea></label>
+    <div class="actions"><a class="btn text" href="{{ url_for('schedules') }}">Cancel</a><button class="btn filled">Save changes</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

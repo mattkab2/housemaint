@@ -1,0 +1,24 @@
+{
+  "id": "Q001",
+  "title": "Whole-House Fan",
+  "origin": "2026-04-17",
+  "schedule": null,
+  "comments": "A whole-house fan would cool the upstairs on summer evenings.",
+  "next_steps": "Measure the hallway ceiling joists and get a quote.",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-04-17",
+      "entry": "Looked at whole-house fans for the upstairs hallway"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-05-29",
+      "event": "created",
+      "note": "First listed on the 05/29/2026 summary"
+    }
+  ]
+}

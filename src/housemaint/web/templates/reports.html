@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "_macros.html" import id_tag, evolution %}
+{% block title %}Reports · Maintenance{% endblock %}
+{% block content %}
+<h1>Reports</h1>
+<div class="reports">
+  <div style="display:grid;gap:16px">
+    <section class="list">
+      <header><h2>Not yet issued</h2></header>
+      <div class="reportlist"><a href="{{ url_for('reports') }}" {% if chosen == upcoming_date %}aria-current="true"{% endif %}><span>{{ upcoming_date|long }}</span><span class="faint">Not issued</span></a>
+        {% for d in missed %}<a href="{{ url_for('reports', d=d.isoformat()) }}" {% if chosen == d %}aria-current="true"{% endif %}><span>{{ d|long }}</span><span class="chip warn">Missed</span></a>{% endfor %}
+      </div>
+    </section>
+    <section class="list">
+      <header><h2>Issued</h2></header>
+      <div class="reportlist">
+        {% for r in records %}
+        <a href="{{ url_for('reports', d=r.date.isoformat()) }}" {% if chosen == r.date %}aria-current="true"{% endif %}><span>{{ r.date|long }}</span><span class="faint">{{ r.rows|length }} items</span></a>
+        {% else %}
+        <p class="empty">Issued reports will appear here.</p>
+        {% endfor %}
+      </div>
+    </section>
+    <section class="list">
+      <header><h2>Seasonal checklist</h2></header>
+      <form action="{{ url_for('checklist') }}" method="get" target="_blank" class="row" style="padding:0 18px">
+        <select name="season" aria-label="Season" class="grow">
+          {% for o in seasons %}<option value="{{ o.season }}">{{ o.label }}{{ ' (now)' if o.start <= today }}</option>{% endfor %}
+        </select>
+        <button class="btn tonal small">Open PDF</button>
+      </form>
+      <p class="faint small" style="margin:8px 18px 16px">A paper aid: a checklist of every scheduled ongoing task due that season, then each one's sheet. It isn't stored.</p>
+    </section>
+  </div>
+
+  <div style="display:grid;gap:16px;min-width:0">
+    {% if rec.issued %}
+    <div class="row"><h2 class="grow">Report for {{ rec.date|long }}</h2>
+      <span class="faint">Issued {{ rec.issued.replace('T', ' at ')[:-3] }}</span>
+      {% if rec.pdf %}<a class="btn tonal" href="{{ url_for('report_pdf', d=rec.date.isoformat()) }}" target="_blank">Open PDF</a>{% endif %}
+    </div>
+    {% if rec.pdf %}<iframe class="viewer" src="{{ url_for('report_pdf', d=rec.date.isoformat()) }}" title="Report PDF"></iframe>
+    {% else %}
+    <p class="muted" style="margin:0">This report came from the old LibreOffice system, so there's no stored PDF. Here is its summary page as printed.</p>
+    {% for p, cat in CATEGORIES.items() %}
+    {% set rows = legacy_rows[p] %}
+    <section class="list">
+      <header><h2>{{ cat.name }}</h2><span class="faint">{{ rows|length }} listed</span></header>
+      {% if rows %}
+      <table class="fixed">
+        <thead><tr><th>Item</th><th>Title</th><th class="w-evo">Evolution</th><th class="w-last">{{ cat.last_column }}</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+        {% set href = url_for('overview', item=r.id) if r.id in known %}
+        <tr class="{{ 'link' if href }}{{ ' overdue' if r.overdue }}" {% if href %}data-href="{{ href }}"{% endif %}>
+          <td>{{ id_tag(r.id) }}</td>
+          <td class="title">{% if href %}<a class="rowlink" href="{{ href }}">{{ r.title }}</a>{% else %}{{ r.title }}{% endif %}</td>
+          <td>{{ evolution(r.evolution, r.overdue) }}</td>
+          <td class="muted">{{ r.last }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<p class="empty">Nothing listed.</p>{% endif %}
+    </section>
+    {% endfor %}
+    {% if rec.notes %}
+    <section class="list" style="padding:0 18px 14px">
+      <header style="padding-left:0"><h2>Notes and comments</h2></header>
+      <ul class="notes">
+      {% for line in rec.notes.splitlines() if line.strip() %}
+        {% set text = line.strip() %}
+        <li class="depth-{{ (line|length - line.lstrip()|length) // 2 }}">{{ text[2:] if text.startswith('- ') else text }}</li>
+      {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% endif %}
+    {% else %}
+    <section class="list" style="padding:0 18px 18px">
+      <header style="padding-left:0"><h2>Report for {{ chosen|long }}</h2></header>
+      {% if chosen < today %}<p class="muted" style="margin:0 0 8px"><strong>This date has passed.</strong> The report shows log entries up to {{ chosen|long }}; comments, next steps and the other text are printed as they are now. Issuing it makes it the starting point for the next report.</p>{% endif %}
+      <p class="muted" style="margin:0 0 12px">Covers changes since {{ window_start|long }}.
+        It lists {{ summary.rows()|length }} items{% if summary.paused %}; {{ summary.paused|length }} more are deferred or delayed{% endif %}.</p>
+      <form method="post" action="{{ url_for('notes', d=chosen.isoformat()) }}" style="display:grid;gap:8px">
+        <label class="field">Notes and comments <span class="faint">(printed in the box on the summary page; "- " for bullets, two spaces before it for a sub-bullet)</span>
+          <textarea name="notes" rows="5" placeholder="- Bike rack mounted in the garage">{{ rec.notes }}</textarea></label>
+        <div><button class="btn small">Save notes</button></div>
+      </form>
+      <div class="row" style="margin-top:16px">
+        <a class="btn tonal" href="{{ url_for('report_pdf', d=chosen.isoformat()) }}" target="viewer">Preview PDF</a>
+        <span class="grow faint small">Building the PDF takes a few seconds.</span>
+        <form method="post" action="{{ url_for('issue', d=chosen.isoformat()) }}" class="row">
+          <select name="sheets" aria-label="Which sheets to print">
+            <option value="">Sheets as in settings</option><option value="all">A sheet for every item</option>
+            <option value="changed">Sheets for changed items only</option><option value="none">Summary page only</option>
+          </select>
+          <button class="btn filled" type="button" data-open="#issue-dialog">Issue report</button>
+          <dialog id="issue-dialog" aria-labelledby="issue-title">
+            <h2 id="issue-title">Issue the {{ chosen|long }} report?</h2>
+            <p class="muted">Its PDF is stored and the next report starts counting changes from {{ chosen|short }}. Notes can't be edited after this.</p>
+            <div class="actions"><button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Issue report</button></div>
+          </dialog>
+        </form>
+      </div>
+    </section>
+    <iframe class="viewer" name="viewer" title="Report preview" style="height:calc(100vh - 420px);min-height:420px"
+      srcdoc="<body style='margin:0;display:grid;place-items:center;height:100vh;font:14px system-ui,sans-serif;color:#78837d'>Choose Preview PDF to see the printout here.</body>"></iframe>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

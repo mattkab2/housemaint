@@ -1,0 +1,471 @@
+"""Items, their log, their history and their enclosures.
+
+One item is stored as one JSON file, e.g. items/Q003.json:
+
+    {
+      "id": "Q003",
+      "title": "Garden Shed Power",
+      "origin": "2026-06-07",
+      "schedule": null,                       # P items only, see schedule.py
+      "comments": "free text, rewritten each period",
+      "next_steps": "free text, rewritten each period",
+      "procedure": "standing steps, one per line (printed with tick boxes)",
+      "reference": "standing notes: part numbers, sizes, contractor contacts",
+      "enclosures": [{"title": "...", "file": "Q003/receipt.pdf", "added": "2026-07-16"}],
+      "consumables": [{"name": "Furnace filter", "part": "16x25x1 MERV 8"}],   # P items, optional
+      "related": ["P-EXTR01"],                # linked items, optional (both link each other)
+      "log": [{"date": "2026-06-07", "entry": "Planned a circuit to the garden shed"}],
+      "history": [{"date": "2026-10-04", "event": "completed"}]
+    }
+
+`comments` and `next_steps` describe the current period; `procedure` and
+`reference` stay the same from period to period. `consumables` lists what an
+ongoing task replaces each time it's done (filters, water panels); those tasks
+are reported to Home Assistant (see ha.py). `related` lists the items this one
+is linked to; a link is always recorded on both items (see actions.link).
+`log` is the human-written log printed on the sheet. `history` holds the
+machine events (completed, renamed, status, ...) that, together with the log,
+drive the Evolution column. Both are append-only, except for corrections,
+which edit an entry in place and leave a "corrected" note in the history.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+from .dates import from_iso, short, to_iso
+from .schedule import Schedule
+
+# R and Q items: the letter and a number (R001). Ongoing (P) items: "P-", a
+# four-letter type and a number within that type (P-HVAC01), so tasks of one
+# type sort together.
+ID_RE = re.compile(r"^(?:([RQ])(\d{3,})|P-([A-Z]{4})(\d{2,}))$")
+
+# The types of ongoing task; config.json's "ongoing_types" can replace them.
+ONGOING_TYPES = {
+    "APPL": "Appliances", "ELEC": "Electrical", "EXTR": "Exterior", "HVAC": "Heating & cooling",
+    "INTR": "Interior", "PLMB": "Plumbing", "SAFE": "Safety", "YARD": "Yard & grounds",
+}
+
+
+def make_id(prefix: str, number: int, type_code: str = "") -> str:
+    """('R', 7) -> 'R007'; ('P', 3, 'HVAC') -> 'P-HVAC03'."""
+    return f"P-{type_code}{number:02d}" if prefix == "P" else f"{prefix}{number:03d}"
+
+
+@dataclass(frozen=True)
+class Category:
+    """One of the three item categories."""
+    prefix: str
+    name: str         # section heading on the summary page
+    last_column: str  # heading of the fourth column (see Item.last_cell)
+
+
+CATEGORIES = {
+    "R": Category("R", "Corrective Maintenance", "Origin Date"),
+    "Q": Category("Q", "Proactive Maintenance", "Origin Date"),
+    "P": Category("P", "Ongoing Maintenance", "Scheduling"),
+}
+
+_CATEGORY_ALIASES = {
+    "r": "R", "corrective": "R", "repair": "R", "repairs": "R",
+    "q": "Q", "proactive": "Q", "improvement": "Q", "improvements": "Q",
+    "p": "P", "ongoing": "P", "preventative": "P", "preventive": "P", "seasonal": "P",
+}
+
+
+def category_prefix(name: str) -> str:
+    """'corrective', 'r', 'improvements', ... -> 'R' / 'Q' / 'P'."""
+    try:
+        return _CATEGORY_ALIASES[name.strip().lower()]
+    except KeyError:
+        raise ValueError(
+            f"Unknown category {name!r}: use R (corrective), Q (proactive) or P (ongoing)"
+        ) from None
+
+
+# Statuses a recurring (P) task can have during its current round.
+CYCLE_STATUSES = {"scheduling": "Scheduling", "in_progress": "In Progress"}
+
+# Machine events kept in an item's history.
+#   created     the item was added to the tracker after its origin date; it is
+#               listed (as "Created") from this date rather than from its origin
+#   completed   item done (R/Q: closes it; P: closes the current round);
+#               optional {"result": "one-line outcome"} for the past-rounds table
+#   cancelled   item withdrawn without being done
+#   reopened    undoes the most recent completed/cancelled (P: or skipped)
+#   renamed     title changed; {"from": old title}
+#   status      P round status; {"status": "scheduling" | "in_progress"}
+#   updated     comments, next steps, procedure, reference or enclosures edited
+#   imported    carried over from the LibreOffice system; {"evolution": label}
+#   skipped     P only: closes the current round without doing it; optional {"result": reason}
+#   deferred    off the report indefinitely (P items stop repeating) until resumed
+#   delayed     off the report until a date; {"until": "YYYY-MM-DD"}
+#               (P items: the current round is held back until then)
+#   resumed     ends a deferral or delay
+#   corrected   a record was fixed; {"what": description}. Doesn't affect the report.
+#   renumbered  P only: the ID changed (a new type, or the switch to typed IDs);
+#               {"from": old ID}. The old ID still finds the item.
+#   rescheduled P only: schedule changed; {"from": old schedule, "to": new schedule}.
+#               Rounds closed before it keep their labels; the open round is
+#               recalculated from the last completion under the new schedule.
+#   linked      linked to another item; {"item": its ID}. Doesn't affect the report.
+#   unlinked    a link removed; {"item": its ID}. Doesn't affect the report.
+# Any event may also carry {"by": name} for who made the change.
+EVENTS = {"created", "completed", "cancelled", "reopened", "renamed", "status", "updated", "imported",
+          "skipped", "deferred", "delayed", "resumed", "corrected", "rescheduled", "renumbered",
+          "linked", "unlinked"}
+
+# Fields a correction may set on a history event.
+EDITABLE_FIELDS = {"result", "until", "status", "evolution", "note"}
+
+
+def normalize_status(text: str) -> str:
+    """'in-progress', 'In Progress' -> 'in_progress'."""
+    key = text.strip().lower().replace("-", "_").replace(" ", "_")
+    if key not in CYCLE_STATUSES:
+        raise ValueError(f"Unknown status {text!r}: use scheduling or in-progress")
+    return key
+
+
+def _md(d: date | None) -> str:
+    """Date as shown in correction notes."""
+    return f"{d:%m/%d/%y}" if d else "(none)"
+
+
+@dataclass
+class LogEntry:
+    """One line of the human-written log, and optionally who wrote it."""
+    date: date
+    entry: str
+    by: str | None = None
+
+    def to_dict(self) -> dict:
+        """JSON form ("by" only when known)."""
+        d = {"date": to_iso(self.date), "entry": self.entry}
+        return {**d, "by": self.by} if self.by else d
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "LogEntry":
+        """Inverse of to_dict."""
+        return cls(from_iso(d["date"]), d["entry"], d.get("by"))
+
+
+@dataclass
+class Event:
+    """One machine event in an item's history; `data` holds its extra fields."""
+    date: date
+    event: str
+    data: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Reject unknown event names."""
+        if self.event not in EVENTS:
+            raise ValueError(f"Unknown history event {self.event!r}")
+
+    def to_dict(self) -> dict:
+        """JSON form, with `data` flattened in."""
+        return {"date": to_iso(self.date), "event": self.event, **self.data}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Event":
+        """Inverse of to_dict."""
+        rest = {k: v for k, v in d.items() if k not in ("date", "event")}
+        return cls(from_iso(d["date"]), d["event"], rest)
+
+
+@dataclass
+class Enclosure:
+    """A file attached to an item."""
+    title: str
+    file: str                 # path relative to the data folder's enclosures/
+    added: date | None = None
+
+    def to_dict(self) -> dict:
+        """JSON form."""
+        return {"title": self.title, "file": self.file, "added": to_iso(self.added)}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Enclosure":
+        """Inverse of to_dict."""
+        return cls(d["title"], d["file"], from_iso(d.get("added")))
+
+
+# The item's free-text sections, with the labels the sheet and web page use.
+TEXT_FIELDS = {"comments": "Comments", "next_steps": "Next steps",
+               "procedure": "Procedure", "reference": "Reference"}
+
+
+@dataclass
+class Item:
+    """A maintenance item: R (corrective), Q (proactive) or P (ongoing)."""
+    id: str
+    title: str
+    origin: date | None = None
+    schedule: Schedule | None = None
+    comments: str = ""
+    next_steps: str = ""
+    procedure: str = ""
+    reference: str = ""
+    enclosures: list[Enclosure] = field(default_factory=list)
+    consumables: list[dict] = field(default_factory=list)  # [{"name": ..., "part": ...}]
+    related: list[str] = field(default_factory=list)       # IDs of linked items
+    log: list[LogEntry] = field(default_factory=list)
+    history: list[Event] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        """Validate the ID and title, and that only P items have a schedule."""
+        if not ID_RE.match(self.id):
+            raise ValueError(f"Bad item ID {self.id!r}: expected R001, Q001 or P-HVAC01")
+        if not self.title or not self.title.strip():
+            raise ValueError(f"{self.id}: title is empty")
+        if self.recurring != (self.schedule is not None):
+            raise ValueError(f"{self.id}: ongoing (P) items need a schedule, and only they have one")
+
+    # -- identity ---------------------------------------------------------
+    @property
+    def prefix(self) -> str:
+        """'R', 'Q' or 'P'."""
+        return self.id[0]
+
+    @property
+    def type_code(self) -> str:
+        """P items: the four-letter type ('HVAC'); '' for R and Q."""
+        return self.id[2:6] if self.recurring else ""
+
+    @property
+    def number(self) -> int:
+        """The numeric part of the ID (within its type for P items)."""
+        return int(self.id[6:] if self.recurring else self.id[1:])
+
+    @property
+    def sort_key(self) -> tuple:
+        """R, then Q, then P; P items by type, then number."""
+        return "RQP".index(self.prefix), self.type_code, self.number
+
+    @property
+    def category(self) -> Category:
+        """The item's category."""
+        return CATEGORIES[self.prefix]
+
+    @property
+    def recurring(self) -> bool:
+        """True for ongoing (P) items."""
+        return self.prefix == "P"
+
+    @property
+    def last_cell(self) -> str:
+        """The summary table's fourth cell: the origin date (R/Q) or the
+        short schedule (P: 'Fa/Sp', 'Every 90d')."""
+        return self.schedule.code if self.schedule else short(self.origin)
+
+    # -- ordered views ----------------------------------------------------
+    def sorted_log(self) -> list[LogEntry]:
+        """Log entries by date; same-day entries keep their order."""
+        return sorted(self.log, key=lambda e: e.date)
+
+    def sorted_history(self) -> list[Event]:
+        """History events by date; same-day events keep their order."""
+        return sorted(self.history, key=lambda e: e.date)
+
+    def numbered_events(self) -> list[Event]:
+        """History events as `maint show` numbers them (corrections left out)."""
+        return [e for e in self.sorted_history() if e.event != "corrected"]
+
+    def start_date(self) -> date | None:
+        """Origin date, or failing that the earliest dated record."""
+        dates = [self.origin] if self.origin else []
+        dates += [e.date for e in self.log] + [e.date for e in self.numbered_events()]
+        return min(dates) if dates else None
+
+    def listed_from(self) -> date | None:
+        """First day the item can be on a report: its origin date, or the day it
+        was added to the tracker ("created" event) if that is later."""
+        dates = [self.origin] + [e.date for e in self.history if e.event == "created"]
+        return max((d for d in dates if d), default=None)
+
+    # -- changes ----------------------------------------------------------
+    def add_log(self, when: date, text: str, by: str | None = None) -> None:
+        """Append a log entry."""
+        if not text.strip():
+            raise ValueError("The log entry is empty")
+        self.log.append(LogEntry(when, text.strip(), by))
+
+    def add_event(self, when: date, event: str, by: str | None = None, **data: Any) -> None:
+        """Append a history event."""
+        self.history.append(Event(when, event, {**data, "by": by} if by else data))
+
+    def reschedule(self, schedule: Schedule, when: date) -> None:
+        """Switch to a new schedule from `when` on, recording a "rescheduled" event."""
+        if not self.recurring:
+            raise ValueError(f"{self.id} is not an ongoing (P) item, so it has no schedule")
+        old, new = self.schedule.to_dict(), schedule.to_dict()
+        if old != new:
+            self.add_event(when, "rescheduled", **{"from": old, "to": new})
+            self.schedule = schedule
+
+    def rename(self, when: date, title: str) -> None:
+        """Change the title, recording a "renamed" event."""
+        if not title.strip():
+            raise ValueError("The title is empty")
+        if title.strip() != self.title:
+            self.add_event(when, "renamed", **{"from": self.title})
+            self.title = title.strip()
+
+    def set_text(self, name: str, text: str, when: date) -> None:
+        """Replace comments, next_steps, procedure or reference, recording an
+        "updated" event if the text changed."""
+        if name not in TEXT_FIELDS:
+            raise ValueError(f"{name!r} is not one of {', '.join(TEXT_FIELDS)}")
+        if text != getattr(self, name):
+            setattr(self, name, text)
+            self.add_event(when, "updated", field=name)
+
+    def set_consumables(self, text: str, when: date) -> None:
+        """Replace the consumables from lines like "Furnace filter: 16x25x1 MERV 8"
+        (the part after the colon is optional), recording an "updated" event if
+        they changed."""
+        if not self.recurring and text.strip():
+            raise ValueError(f"{self.id} is not an ongoing (P) item; only those replace consumables")
+        new = []
+        for line in text.splitlines():
+            name, _, part = line.partition(":")
+            if name.strip():
+                new.append({"name": name.strip(), "part": part.strip()})
+        if new != self.consumables:
+            self.consumables = new
+            self.add_event(when, "updated", field="consumables")
+
+    def link(self, other_id: str, when: date, by: str | None = None) -> None:
+        """Add a link to item `other_id` (only this side; see actions.link)."""
+        if other_id == self.id:
+            raise ValueError(f"{self.id} can't be linked to itself")
+        if other_id in self.related:
+            raise ValueError(f"{self.id} is already linked to {other_id}")
+        self.related.append(other_id)
+        self.add_event(when, "linked", by, item=other_id)
+
+    def unlink(self, other_id: str, when: date, by: str | None = None) -> None:
+        """Remove the link to item `other_id` (only this side)."""
+        if other_id not in self.related:
+            raise ValueError(f"{self.id} isn't linked to {other_id}")
+        self.related.remove(other_id)
+        self.add_event(when, "unlinked", by, item=other_id)
+
+    @property
+    def consumables_text(self) -> str:
+        """The consumables as set_consumables reads them."""
+        return "\n".join(c["name"] + (f": {c['part']}" if c.get("part") else "") for c in self.consumables)
+
+    # -- corrections --------------------------------------------------------
+    # Entries are numbered from 1 in date order, as `maint show` lists them.
+    # Each correction leaves a "corrected" event describing what changed and
+    # returns that description.
+    def nth(self, entries: list, n: int, what: str):
+        """Entry `n` (1-based) of `entries`, or a ValueError naming `what`."""
+        if not 1 <= n <= len(entries):
+            raise ValueError(f"{self.id} has no {what} number {n} (it has {len(entries)})")
+        return entries[n - 1]
+
+    def note_correction(self, today: date, what: str) -> str:
+        """Record a "corrected" event; returns `what`."""
+        self.add_event(today, "corrected", what=what)
+        return what
+
+    def _corrected(self, today: date, label: str, changes: list[str], hint: str) -> str:
+        """Record `changes` to `label`, or complain that nothing was given."""
+        if not changes:
+            raise ValueError(f"Nothing to change: give {hint} or --delete")
+        return self.note_correction(today, f"{label}: " + "; ".join(changes))
+
+    @staticmethod
+    def _redate(record: LogEntry | Event, when: date | None, changes: list[str]) -> None:
+        """Move `record` to `when`, noting the change."""
+        if when is not None and when != record.date:
+            changes.append(f"date {_md(record.date)} -> {_md(when)}")
+            record.date = when
+
+    def correct_log(self, n: int, today: date, *, when: date | None = None,
+                    text: str | None = None, delete: bool = False) -> str:
+        """Change the date or text of log entry `n`, or delete it."""
+        entry = self.nth(self.sorted_log(), n, "log entry")
+        label = f"log entry {n} ({_md(entry.date)})"
+        if delete:
+            self.log.remove(entry)
+            return self.note_correction(today, f"deleted {label}: '{entry.entry}'")
+        changes: list[str] = []
+        self._redate(entry, when, changes)
+        if text is not None and text.strip() != entry.entry:
+            changes.append(f"text was '{entry.entry}'")
+            entry.entry = text.strip()
+        return self._corrected(today, label, changes, "--date, --text")
+
+    def correct_event(self, n: int, today: date, *, when: date | None = None,
+                      delete: bool = False, **fields: Any) -> str:
+        """Change the date or a field (result, until, ...) of history event `n`, or delete it."""
+        ev = self.nth(self.numbered_events(), n, "history event")
+        label = f"history event {n} ({ev.event} {_md(ev.date)})"
+        if delete:
+            self.history.remove(ev)
+            return self.note_correction(today, f"deleted {label}")
+        changes: list[str] = []
+        self._redate(ev, when, changes)
+        for key, value in fields.items():
+            if value is None:
+                continue
+            if key not in EDITABLE_FIELDS:
+                raise ValueError(f"Can't set {key!r} on a history event")
+            changes.append(f"{key} {ev.data.get(key)!r} -> {value!r}")
+            ev.data[key] = value
+        until = from_iso(ev.data.get("until")) if ev.event == "delayed" else None
+        if ev.event == "delayed" and (until is None or until <= ev.date):
+            raise ValueError("A delay's 'until' date must come after the day it was made")
+        return self._corrected(today, label, changes, "--date, --result, --until")
+
+    def correct_origin(self, when: date | None, today: date) -> str:
+        """Set (or clear) the origin date."""
+        old, self.origin = self.origin, when
+        return self.note_correction(today, f"origin {_md(old)} -> {_md(when)}")
+
+    def correct_enclosure_title(self, n: int, title: str | None, today: date) -> str:
+        """Rename enclosure `n`."""
+        if not title:
+            raise ValueError("Give --title or --delete")
+        enc = self.nth(self.enclosures, n, "enclosure")
+        old, enc.title = enc.title, title
+        return self.note_correction(today, f"enclosure {n} title was '{old}'")
+
+    # -- JSON -------------------------------------------------------------
+    def to_dict(self) -> dict:
+        """JSON form, as stored in items/<id>.json."""
+        return {
+            "id": self.id,
+            "title": self.title,
+            "origin": to_iso(self.origin),
+            "schedule": self.schedule.to_dict() if self.schedule else None,
+            **{name: getattr(self, name) for name in TEXT_FIELDS},
+            "enclosures": [e.to_dict() for e in self.enclosures],
+            **({"consumables": self.consumables} if self.consumables else {}),
+            **({"related": self.related} if self.related else {}),
+            "log": [e.to_dict() for e in self.log],
+            "history": [e.to_dict() for e in self.history],
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Item":
+        """Inverse of to_dict; missing optional fields get their defaults."""
+        return cls(
+            id=d["id"],
+            title=d["title"],
+            origin=from_iso(d.get("origin")),
+            schedule=Schedule.from_dict(d.get("schedule")),
+            **{name: d.get(name, "") for name in TEXT_FIELDS},
+            enclosures=[Enclosure.from_dict(e) for e in d.get("enclosures", [])],
+            consumables=[{"name": c["name"], "part": c.get("part", "")} for c in d.get("consumables", [])],
+            related=list(d.get("related", [])),
+            log=[LogEntry.from_dict(e) for e in d.get("log", [])],
+            history=[Event.from_dict(e) for e in d.get("history", [])],
+        )

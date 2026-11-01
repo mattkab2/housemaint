@@ -1,0 +1,118 @@
+"""Shared actions: schedule changes over time, projections, and who made each change."""
+
+import shutil
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+from housemaint import actions
+from housemaint.engine import evaluate, replay, upcoming
+from housemaint.model import Item
+from housemaint.schedule import Interval, Seasonal
+from housemaint.store import Store
+
+
+class ActionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.store = Store(self.tmp / "data")
+        self.store.init()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_create_with_last_done_and_first_log(self):
+        it = actions.create_item(self.store, "P", "Filter", date(2026, 10, 9), Interval(90, "days"), type_code="hvac",
+                                 last_done=date(2026, 7, 20), first_log="Bought filters", by="Alex",
+                                 today=date(2026, 10, 9))
+        self.assertEqual(it.id, "P-HVAC01")
+        saved = self.store.get("P-HVAC01")
+        self.assertEqual(saved.log[0].by, "Alex")
+        self.assertEqual(saved.history[0].data["by"], "Alex")
+        with self.assertRaises(ValueError):
+            actions.create_item(self.store, "R", "Deck", date(2026, 10, 9), Interval(90, "days"))
+
+    def test_backdated_origin_still_shows_created(self):
+        it = actions.create_item(self.store, "R", "Gutter guard", date(2026, 4, 17), by="Sam",
+                                 today=date(2026, 10, 9))
+        self.assertEqual([(e.event, e.date, e.data.get("by")) for e in it.history],
+                         [("created", date(2026, 10, 9), "Sam")])
+        self.assertIsNone(evaluate(it, date(2026, 9, 20), date(2026, 10, 4)))   # not in the tracker yet
+        self.assertEqual(evaluate(it, date(2026, 10, 4), date(2026, 10, 18)).evolution, "Created")
+        self.assertEqual(evaluate(it, date(2026, 10, 18), date(2026, 11, 1)).evolution, "No Change")
+        same_day = actions.create_item(self.store, "R", "Deck", date(2026, 10, 9), today=date(2026, 10, 9))
+        self.assertEqual(same_day.history, [])                    # origin today: nothing to record
+
+    def test_by_is_stamped_on_everything_a_change_adds(self):
+        actions.create_item(self.store, "R", "Deck", date(2026, 9, 1), today=date(2026, 9, 1))
+        actions.record_event(self.store, "r001", "complete", date(2026, 10, 1), log="Done", by="Sam")
+        it, _ = actions.correct(self.store, "R001", "log", 1, text="Done properly", by="Alex")
+        self.assertEqual(it.log[0].by, "Sam")                      # the original author stays
+        self.assertEqual([e.data.get("by") for e in it.history], ["Sam", "Alex"])
+
+    def test_unchanged_text_records_nothing(self):
+        actions.create_item(self.store, "R", "Deck", date(2026, 9, 1), today=date(2026, 9, 1))
+        actions.set_text(self.store, "R001", "comments", "Rot at post 3", date(2026, 10, 1))
+        it = actions.set_text(self.store, "R001", "comments", "Rot at post 3\r\n", date(2026, 10, 2))
+        self.assertEqual(len(it.history), 1)
+
+    def test_enclose_from_bytes(self):
+        actions.create_item(self.store, "R", "Deck", date(2026, 9, 1), today=date(2026, 9, 1))
+        it, enc = actions.enclose(self.store, "R001", "../receipt.pdf", b"%PDF-1.4", "", date(2026, 10, 1))
+        self.assertEqual(enc.file, "R001/receipt.pdf")
+        self.assertEqual(enc.title, "receipt")
+        self.assertTrue((self.store.enclosures_dir / "R001" / "receipt.pdf").exists())
+
+    def test_notes_refused_once_issued(self):
+        d = date(2026, 10, 18)
+        actions.set_notes(self.store, d, "- one\r\n- two\n")
+        self.assertEqual(self.store.report(d).notes, "- one\n- two")
+        rec = self.store.report(d)
+        rec.issued = "2026-10-18T09:00:00"
+        self.store.save_report(rec)
+        with self.assertRaises(ValueError):
+            actions.add_note(self.store, d, "late")
+
+
+class RescheduleTests(unittest.TestCase):
+    def test_past_rounds_keep_their_labels(self):
+        it = Item(id="P-HVAC01", title="Gutters", origin=date(2026, 9, 22), schedule=Seasonal(["fall", "spring"]))
+        it.add_event(date(2026, 10, 10), "completed")
+        it.reschedule(Interval(90, "days"), date(2026, 11, 1))
+        s = replay(it, date(2026, 11, 2))
+        self.assertEqual(s.done[0].label, "Fall 2026")
+        self.assertEqual(s.round.due, date(2027, 1, 8))           # 90 days after 10/10
+
+    def test_open_round_recalculated_from_last_completion(self):
+        it = Item(id="P-HVAC01", title="Filter", origin=date(2026, 1, 1), schedule=Interval(90, "days"))
+        it.add_event(date(2026, 7, 20), "completed")
+        self.assertEqual(evaluate(it, date(2026, 10, 4), date(2026, 10, 18)).evolution, "Due 10/18")
+        it.reschedule(Interval(60, "days"), date(2026, 10, 9))
+        row = evaluate(it, date(2026, 10, 4), date(2026, 10, 18))
+        self.assertEqual((row.evolution, row.round.due), ("Overdue", date(2026, 9, 18)))
+        # Before the change took effect, reports still follow the old schedule.
+        self.assertIsNone(evaluate(it, date(2026, 9, 6), date(2026, 9, 20)))
+
+    def test_change_while_delayed_keeps_the_delay(self):
+        it = Item(id="P-HVAC01", title="Filter", origin=date(2026, 1, 1), schedule=Interval(90, "days"))
+        it.add_event(date(2026, 7, 20), "completed")
+        it.add_event(date(2026, 10, 10), "delayed", until="2026-12-01")
+        it.reschedule(Interval(60, "days"), date(2026, 10, 12))
+        s = replay(it, date(2026, 10, 20))
+        self.assertEqual((s.pause.kind, s.round.opens), ("delayed", date(2026, 12, 1)))
+
+    def test_upcoming_projection(self):
+        it = Item(id="P-HVAC01", title="Gutters", origin=date(2026, 9, 22), schedule=Seasonal(["fall", "spring"]))
+        self.assertEqual([r.label for r in upcoming(it, date(2026, 10, 9))],
+                         ["Spring 2027", "Fall 2027", "Spring 2028"])
+        it2 = Item(id="P-HVAC02", title="Filter", origin=date(2026, 1, 1), schedule=Interval(90, "days"))
+        it2.add_event(date(2026, 7, 20), "completed")
+        self.assertEqual([r.due for r in upcoming(it2, date(2026, 10, 9), count=2)],
+                         [date(2027, 1, 16), date(2027, 4, 16)])
+        it2.add_event(date(2026, 10, 10), "deferred")
+        self.assertEqual(upcoming(it2, date(2026, 10, 11)), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

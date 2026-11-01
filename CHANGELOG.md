@@ -1,0 +1,81 @@
+# Changelog
+
+## 0.6.0 (data format 4)
+
+- Links between related items: **More → Link to another item** in the item
+  panel, or `maint link` / `maint unlink`. Each item lists the other under
+  Related (on the page and on its printed sheet); the New item dialog can link
+  the new item to the open one. Links follow a task whose ID changes, are
+  recorded in both histories, don't change the report, and `maint check`
+  flags one-sided or broken ones.
+- Phone layout for the overview and the item panel: bottom navigation, two-line
+  report rows, a full-screen panel that scrolls as one, the More menu as a
+  bottom sheet, larger touch targets, and no zoom when a field is tapped.
+- Fixed: choosing a dialog from the More menu left the menu open behind it.
+- The test data is now a made-up house with the same history, so the
+  repository holds no real household data.
+
+## 0.5.1
+
+- Fixed: the add-on looked for the MQTT broker only when it started, so if it
+  started before the Mosquitto app (after a reboot, or with Mosquitto installed
+  later) it never sent consumable status. It now asks every minute until the
+  broker is there, and the log says why there's none yet.
+
+## 0.5.0 (data format 3)
+
+- Ongoing tasks can list the consumables they replace (`Name: part`, in the
+  Schedules editor or `maint consumables`); they print on the task's sheet.
+- Those tasks are reported to Home Assistant over MQTT when the Mosquitto broker
+  app is installed: percent of the interval remaining (stops at 0), next due,
+  last replaced and a Due flag, one device per task, plus a JSON summary on
+  `housemaint/consumables` for other apps. One-way; the `mqtt` option turns it off.
+
+## 0.4.0
+
+- Missed reports: a report date that passed without the report being issued
+  shows as "Missed" on the Reports page (and on the overview), and can still be
+  previewed and issued. Sheets print only the log entries and attachments
+  dated up to the report's date; the text sections are as they are now.
+
+## 0.3.0
+
+- Seasonal checklist on the Reports page: choose a season, get a cover page
+  with a tick box for every scheduled ongoing task due then, followed by each
+  task's sheet (one per due date). Built on request and not stored.
+
+## 0.2.1
+
+- Fixed: saving a log entry, comments or next steps (or any other form in an
+  item's panel) loaded a second copy of Home Assistant inside the add-on's
+  page. The page now returns to itself under the add-on's ingress address.
+
+## 0.2.0 (data format 2)
+
+- Ongoing tasks are numbered within a type: P-HVAC01, P-PLMB01, ... The types
+  are APPL, ELEC, EXTR, HVAC, INTR, PLMB, SAFE and YARD. On its first start the
+  add-on renames the existing tasks (the log lists each one), guessing the type
+  from the title; old IDs, including printed QR codes, still find them.
+- New ongoing tasks need a type; the Schedules editor (or `maint retype`)
+  moves a task to another type.
+- The ongoing table on the summary page sorts by ID, so each type's tasks sit
+  together; its ID column is wider.
+
+## 0.1.1
+
+- Reports leave out the sheets of items marked "No Change"; they still appear
+  on the summary page. The add-on's new **sheets** option chooses between
+  changed items only (the default), all items, or the summary page only.
+
+## 0.1.0 (not yet released)
+
+First version, replacing the LibreOffice documents.
+- Corrective (R), proactive (Q) and ongoing (P) items. Ongoing items repeat
+  by season, interval, yearly date or as needed.
+- Biweekly LaTeX report: summary page plus one sheet per item.
+- Command line (`maint`) and web page (overview, items, schedules, reports).
+- Imported history: the eight LibreOffice summaries (05/29-10/04/2026) and
+  every item sheet.
+- Data format 1, with automatic upgrades for later formats.
+- Home Assistant add-on (local): ingress, data in the add-on's config folder
+  with git history, QR codes on sheets linking to each item.

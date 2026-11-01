@@ -1,0 +1,249 @@
+<# Biweekly packet: landscape summary page(s), then one portrait sheet per item,
+   each followed by any enclosures added during the period. The seasonal
+   checklist uses the same template: a portrait checklist cover instead of the
+   summary pages, then the sheets.
+   Jinja delimiters are changed so they don't clash with LaTeX braces:
+   double angle brackets for values, angle-percent for blocks, angle-hash for comments.
+   Text values arrive already escaped for LaTeX. #>
+\documentclass[12pt]{article}
+\usepackage[letterpaper,margin=0.5in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.92]{helvet}
+\usepackage[table]{xcolor}
+\usepackage{array,tabularx,longtable}
+\usepackage{pdflscape}
+\usepackage{pdfpages}
+<% if qr %>
+\usepackage{qrcode}<# shipped with housemaint (templates/qrcode.sty) #>
+<% endif %>
+
+\definecolor{hdr}{HTML}{B2B2B2}
+\definecolor{alt}{HTML}{EEEEEE}
+\definecolor{bar}{HTML}{E6E6E6}
+
+\pagestyle{empty}
+\frenchspacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\pdfinfo{/Title (<< title >>)}
+
+% Tight lists, like the LibreOffice notes box.
+\renewcommand{\labelitemii}{$\circ$}
+\setlength{\leftmargini}{1.6em}
+\setlength{\leftmarginii}{1.4em}
+\makeatletter
+\def\@listI{\leftmargin\leftmargini \topsep 2pt \partopsep 0pt \parsep 0pt \itemsep 0pt}
+\def\@listii{\leftmargin\leftmarginii \labelwidth\leftmarginii \advance\labelwidth-\labelsep
+  \topsep 0pt \partopsep 0pt \parsep 0pt \itemsep 0pt}
+\let\@listi\@listI
+\newcommand{\compactlists}{\let\@listi\@listI}
+% Sheet footer: item, report date, page x of y.
+\newcommand{\sheetfoot}{}
+\def\ps@sheet{\let\@oddhead\@empty\let\@evenhead\@empty
+  \def\@oddfoot{\sffamily\footnotesize\sheetfoot}\let\@evenfoot\@oddfoot}
+\makeatother
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\newcommand{\titlebar}[1]{%
+  \noindent{\setlength{\fboxsep}{2pt}\setlength{\fboxrule}{0.6pt}%
+  \fcolorbox{black}{bar}{\makebox[\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax][c]{%
+    \sffamily\bfseries\strut #1}}}\par}
+\newcommand{\tickbox}{\raisebox{-0.5pt}{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.6pt}%
+  \fbox{\rule{0pt}{8pt}\rule{8pt}{0pt}}}}
+\newcommand{\sheetheading}[1]{\vspace{14pt}\textbf{#1}\par}
+
+\newlength{\colwidth}
+\newlength{\colgap}
+\newlength{\blockgap}
+\newlength{\notesheight}
+\newsavebox{\leftcol}
+\newsavebox{\rightcol}
+
+<% macro summary_table(t) %>
+\begin{tabularx}{\colwidth}[t]{|L{<< t.widths[0] >>}|Y|L{<< t.widths[1] >>}|L{<< t.widths[2] >>}|}
+\hline
+\rowcolor{hdr}\multicolumn{4}{|l|}{<< t.name >>}\\
+\hline
+Item & Title & Evolution & << t.last_column >>\\
+\hline
+<% for r in t.rows %>
+<% if r.shaded %>\rowcolor{alt}<% endif %><% if r.cells %><< r.cells | join(" & ") >><% else %> & & & <% endif %>\\
+\hline
+<% endfor %>
+\end{tabularx}%
+<% endmacro %>
+
+<% macro column(pieces) %>
+\begin{minipage}[t]{\colwidth}
+<% for t in pieces %>
+<% if not loop.first %>\par\vspace{\blockgap}
+<% endif %>
+<< summary_table(t) >>
+<% endfor %>
+<% if caller is defined %><< caller() >><% endif %>
+\end{minipage}%
+<% endmacro %>
+
+<% macro sheet_table(spec, header, rows, ncols, stretch="1.0") %>
+{\sffamily
+\setlength{\tabcolsep}{2.5pt}\setlength{\arrayrulewidth}{0.5pt}\renewcommand{\arraystretch}{<< stretch >>}
+\setlength{\LTleft}{0.25in}\setlength{\LTright}{0pt}
+\setlength{\LTpre}{8pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{<< spec >>}
+\hline
+\rowcolor{hdr}<< header >>\\
+\hline
+\endhead
+<% for r in rows %>
+<% if r.shaded %>\rowcolor{alt}<% endif %><% if r.cells %><< r.cells | join(" & ") >><% else %><< "&" * (ncols - 1) >><% endif %>\\
+\hline
+<% endfor %>
+\end{longtable}}
+<% endmacro %>
+
+\begin{document}
+
+%% ---------------------------------------------------------------- summary
+<% for page in pages %>
+\begin{landscape}
+\titlebar{Biweekly Maintenance Record<% if page.continued %> (continued)<% endif %>}
+\vspace{12pt}
+\textbf{Date:}\quad << date >>\par
+\vspace{12pt}
+
+\setlength{\colgap}{0.22in}
+\setlength{\blockgap}{14pt}
+\setlength{\colwidth}{\dimexpr(\linewidth-\colgap)/2\relax}
+\setlength{\tabcolsep}{2.5pt}
+\setlength{\arrayrulewidth}{0.5pt}
+\renewcommand{\arraystretch}{0.98}
+\sffamily
+
+<% if not page.notes %>
+\noindent<< column(page.left) >>\hfill<< column(page.right) >>
+<% else %>
+\sbox{\leftcol}{<< column(page.left) >>}
+\sbox{\rightcol}{%
+<% call column(page.right) %>
+<% if any_overdue %>
+\par\vspace{3pt}{\footnotesize Bold rows: past their season or due date and not yet completed.}
+<% endif %>
+<% endcall %>
+}
+<# Both columns are measured so the notes box ends level with the left column. #>
+\setlength{\notesheight}{\dimexpr\ht\leftcol+\dp\leftcol-\ht\rightcol-\dp\rightcol-\blockgap-1.2pt-8pt\relax}
+\ifdim\notesheight<1in \setlength{\notesheight}{1in}\fi
+\noindent\usebox{\leftcol}\hfill
+\begin{minipage}[t]{\colwidth}
+\usebox{\rightcol}\par\vspace{\blockgap}
+{\setlength{\fboxsep}{4pt}\setlength{\fboxrule}{0.6pt}%
+\fbox{\parbox[t][\notesheight][t]{\dimexpr\colwidth-8pt-1.2pt\relax}{%
+  \rmfamily\small\compactlists
+  \textbf{Notes and Comments:}\par
+  << notes >>
+}}}
+\end{minipage}
+<% endif %>
+\end{landscape}
+<% endfor %>
+
+%% ---------------------------------------------------------------- sheets
+<% if sheets or checklist %>
+\newgeometry{left=0.5in,right=0.5in,top=0.5in,bottom=0.85in,footskip=0.4in}
+\pagestyle{sheet}
+<% endif %>
+<% if checklist %>
+\renewcommand{\sheetfoot}{\textbf{<< checklist.season >>}\enspace checklist\hfill As of << date >>\enspace\textbullet\enspace Page \thepage\ of \pageref{checklistend}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Seasonal Maintenance Checklist}
+\vspace{18pt}
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{<< checklist.season >>}\hfill << checklist.dates >>\hspace{3pt}}\par
+\vspace{8pt}
+{\small\hspace{3pt}Every scheduled ongoing task due this season, as of << date >>; its tracking sheet follows.
+<% if not checklist.rows_filled %>\par\hspace{3pt}\textit{Nothing is scheduled for this season.}<% endif %>}\par
+\vspace{2pt}
+<< sheet_table("|c|L{0.75in}|L{\\dimexpr\\linewidth-0.5in-0.3in-0.75in-0.8in-0.85in-0.7in-12\\tabcolsep-7\\arrayrulewidth\\relax}|L{0.8in}|L{0.85in}|L{0.7in}|", " & Item & Title & Due & Date done & Initials", checklist.rows, 6, "1.7") >>
+\par\label{checklistend}
+<% endif %>
+<% for s in sheets %>
+\clearpage
+\setcounter{page}{1}
+\renewcommand{\sheetfoot}{\textbf{<< s.id >>}\enspace << s.title >>\hfill << footer >>\enspace\textbullet\enspace Page \thepage\ of \pageref{<< s.label >>}}
+\rmfamily\normalsize\compactlists\raggedright
+\titlebar{Maintenance Tracking Form}
+\vspace{18pt}
+<% if s.qr %>
+<# The QR code sits to the right of the title and meta lines, tops aligned. #>
+\begin{minipage}[t]{\dimexpr\linewidth-0.95in\relax}\vspace{0pt}
+<% endif %>
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{<< s.id >>}\hspace{1.4em}<< s.title >>\hfill << s.origin >>\hspace{3pt}}\par
+<% if s.meta %>
+\vspace{8pt}
+{\small\hspace{3pt}<< s.meta >>}\par
+<% endif %>
+<% if s.related %>
+\vspace{<% if s.meta %>3<% else %>8<% endif %>pt}
+{\small\hangindent=3pt\hspace{3pt}Related: << s.related >>}\par
+<% endif %>
+<% if s.qr %>
+\end{minipage}\hfill
+\begin{minipage}[t]{0.8in}\vspace{0pt}\raggedleft\qrcode[height=0.8in]{<< s.qr >>}\end{minipage}\par
+<% endif %>
+\vspace{2pt}
+\sheetheading{Log:}
+<< sheet_table("|L{0.68in}|L{\\dimexpr\\linewidth-0.5in-0.68in-4\\tabcolsep-3\\arrayrulewidth\\relax}|", "Date & Log Entry", s.log, 2) >>
+<% if s.earlier %>
+\par\vspace{3pt}\hspace{0.25in}{\footnotesize\itshape << s.earlier >> earlier <% if s.earlier == 1 %>entry<% else %>entries<% endif %> from previous rounds not printed.}\par
+<% endif %>
+<% if s.past %>
+\sheetheading{Past Rounds:}
+<< sheet_table("|L{1.45in}|L{0.78in}|L{\\dimexpr\\linewidth-0.5in-1.45in-0.78in-6\\tabcolsep-4\\arrayrulewidth\\relax}|", "Round & Closed & Result", s.past, 3) >>
+<% if s.past_hidden %>
+\par\vspace{3pt}\hspace{0.25in}{\footnotesize\itshape << s.past_hidden >> older <% if s.past_hidden == 1 %>round<% else %>rounds<% endif %> not printed.}\par
+<% endif %>
+<% endif %>
+
+\sheetheading{Comments:}
+<< s.comments >>
+
+\sheetheading{Next Steps:}
+<< s.next_steps >>
+
+<% if s.procedure %>
+\sheetheading{Procedure:}
+\begin{list}{\tickbox}{\setlength{\leftmargin}{1.7em}\setlength{\labelwidth}{1.2em}\setlength{\labelsep}{0.5em}%
+  \setlength{\topsep}{4pt}\setlength{\itemsep}{3pt}\setlength{\parsep}{0pt}}
+<% for step in s.procedure %>
+\item << step >>
+<% endfor %>
+\end{list}
+<% endif %>
+<% if s.consumables %>
+\sheetheading{Consumables (replaced each time):}
+<% for c in s.consumables %>
+\hspace{0.25in}<< c >>\par
+<% endfor %>
+<% endif %>
+<% if s.reference %>
+\sheetheading{Reference:}
+<< s.reference >>
+
+<% endif %>
+<% if s.enclosures %>
+\sheetheading{Enclosures:}
+\begin{enumerate}\setlength{\itemsep}{0pt}
+<% for e in s.enclosures %>
+\item << e.title >>\hfill{\sffamily\footnotesize << e.file >><% if e.added %>\quad << e.added >><% endif %><% if e.printed %>\quad\textbf{attached}<% endif %>}
+<% endfor %>
+\end{enumerate}
+<% endif %>
+\par\label{<< s.label >>}
+<% for a in s.attachments %>
+\includepdf[pages=<% if a.kind == "pdf" %>-<% else %>1<% endif %>]{<< a.name >>}
+<% endfor %>
+<% endfor %>
+
+\end{document}

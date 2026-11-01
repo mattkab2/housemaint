@@ -1,0 +1,25 @@
+{
+  "id": "P004",
+  "title": "Outdoor Faucet Winterization",
+  "origin": null,
+  "schedule": {
+    "type": "seasonal",
+    "seasons": [
+      "fall"
+    ]
+  },
+  "comments": "",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [],
+  "history": [
+    {
+      "date": "2026-10-04",
+      "event": "status",
+      "status": "in_progress",
+      "note": "Carried over from the 10/04/2026 LibreOffice summary"
+    }
+  ]
+}

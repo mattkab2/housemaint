@@ -1,0 +1,37 @@
+Report 11/01/2026  (changes after 10/04/26)
+
+Corrective Maintenance
+  R001      Replace Front Door Weatherstrip      (not listed)  05/26/26
+  R002      Patch Foundation Crack               (not listed)  04/17/26
+  R003      Inspect Attic Ventilation            (not listed)  04/17/26
+  R004      Regrade Window Well                  (not listed)  04/17/26
+  R005      Basement Door                        Reopened      04/17/26
+  R006      Kitchen Circuit Survey               No Change     04/17/26
+  R007      Replace Hallway Light Fixtures       (not listed)  04/17/26
+  R008      Fix Running Faucet                   (not listed)  04/17/26
+  R009      Downspout Extensions                 No Change     04/17/26
+  R010      Ceiling Crack Repair                 No Change     06/27/26
+  R011      Carpenter Ants                       No Change     07/11/26
+  R012      Kitchen Sink Drain                   (not listed)  08/22/26
+  R013      Laundry Shelf                        (not listed)  08/23/26
+  R014      Window Latches                       (not listed)  09/27/26
+  R015      Porch Railing                        No Change     10/04/26
+  R016      Water Heater Anode                   No Change     10/04/26
+
+Proactive Maintenance
+  Q001      Whole-House Fan                      No Change     04/17/26
+  Q002      Heat Pump Water Heater               (not listed)  05/26/26
+  Q003      Garden Shed Power                    No Change     06/07/26
+  Q004      Guest Room Ceiling Fan               (not listed)  10/04/26
+  Q005      Rain Barrel                          No Change     10/04/26
+  Q006      Basement Shelving                    No Change     05/06/26
+
+Ongoing Maintenance
+  P-APPL01  Refrigerator Coil Cleaning           (not listed)  Fa/Sp
+  P-EXTR01  Window Caulk Check                   (not listed)  Sp
+  P-HVAC01  Furnace Tune-Up                      Scheduling    Fa/Sp
+  P-PLMB01  Outdoor Faucet Winterization         In Progress   Fa
+
+Off the report (deferred or delayed)
+  R003      Inspect Attic Ventilation            deferred 08/23/26, until resumed
+  R007      Replace Hallway Light Fixtures       deferred 07/26/26, until resumed

@@ -1,0 +1,31 @@
+{
+  "id": "P-APPL01",
+  "title": "Refrigerator Coil Cleaning",
+  "origin": null,
+  "schedule": {
+    "type": "seasonal",
+    "seasons": [
+      "fall",
+      "spring"
+    ]
+  },
+  "comments": "",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [],
+  "history": [
+    {
+      "date": "2026-10-04",
+      "event": "completed",
+      "note": "Completed between the 09/06 and 10/04/2026 summaries; exact date not recorded in the old system"
+    },
+    {
+      "date": "2026-10-10",
+      "event": "renumbered",
+      "from": "P003",
+      "note": "IDs now include the task's type"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "R014",
+  "title": "Window Latches",
+  "origin": "2026-09-27",
+  "schedule": null,
+  "comments": "Two bedroom window latches no longer catch. The latches and keepers may only need adjusting; replacements are cheap if not.\n\nCheck every window while at it.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-09-27",
+      "entry": "Two bedroom window latches don't catch"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-09-27",
+      "event": "completed",
+      "note": "Date of the last log entry on the item's sheet in the old system"
+    }
+  ]
+}

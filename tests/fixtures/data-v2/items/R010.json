@@ -1,0 +1,49 @@
+{
+  "id": "R010",
+  "title": "Ceiling Crack Repair",
+  "origin": "2026-06-27",
+  "schedule": null,
+  "comments": "A seam in the living room ceiling has cracked along its length. The tape has come loose and needs to be cut out, re-taped and finished.",
+  "next_steps": "Repaint the panel next to it if the color still shows.",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-06-27",
+      "entry": "Crack in the living room ceiling along a seam"
+    },
+    {
+      "date": "2026-06-27",
+      "entry": "Loose tape cut out"
+    },
+    {
+      "date": "2026-07-31",
+      "entry": "First coat of compound"
+    },
+    {
+      "date": "2026-08-02",
+      "entry": "Second coat of compound"
+    },
+    {
+      "date": "2026-08-22",
+      "entry": "Sanded and primed"
+    },
+    {
+      "date": "2026-10-02",
+      "entry": "Painted; slight color mismatch"
+    },
+    {
+      "date": "2026-10-03",
+      "entry": "Touched up the whole ceiling panel"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-07-12",
+      "event": "imported",
+      "evolution": "Updated",
+      "note": "Carried over from the 07/12/2026 LibreOffice summary"
+    }
+  ]
+}

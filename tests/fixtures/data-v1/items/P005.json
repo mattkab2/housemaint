@@ -1,0 +1,29 @@
+{
+  "id": "P005",
+  "title": "Window Caulk Check",
+  "origin": "2026-10-09",
+  "schedule": {
+    "type": "seasonal",
+    "seasons": [
+      "spring"
+    ]
+  },
+  "comments": "",
+  "next_steps": "",
+  "procedure": "Walk around the house and look at the caulk on every window\nNote any gaps or cracks\nCut out failed caulk\nRecaulk with exterior-grade sealant\nPhotograph each side of the house",
+  "reference": "Sealant: exterior polyurethane, white\nLast full recaulk: before the house was bought",
+  "enclosures": [],
+  "log": [],
+  "history": [
+    {
+      "date": "2026-10-09",
+      "event": "updated",
+      "field": "procedure"
+    },
+    {
+      "date": "2026-10-09",
+      "event": "updated",
+      "field": "reference"
+    }
+  ]
+}
