@@ -262,7 +262,7 @@ def _edit_notes(store: Store, d: date, message: str, change: Callable[[str], str
     return rec
 
 
-def issue(store: Store, d: date, sheets: str | None = None, enclosures: bool | None = None,
+def issue(store: Store, d: date, sheets: str | None = None, enclosures: str | None = None,
           force: bool = False) -> tuple[ReportRecord, list[str]]:
     """Render the report dated `d`, store its PDF and mark it issued.
     Returns the record and any warnings from building the PDF."""

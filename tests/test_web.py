@@ -12,6 +12,7 @@ try:
 except ImportError:  # Flask not installed
     create_app = None
 
+from housemaint.check import run_checks
 from housemaint.model import Item
 from housemaint.schedule import Interval, Seasonal
 from housemaint.store import ReportRecord, Store
@@ -144,15 +145,27 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.store.get("R001").enclosures[0].title, "Permit")
         with self.client.get("/item/R001/files/1") as r:
             self.assertEqual(r.data, b"%PDF-1.4\n")
+        self.post("/item/R001/files", {"file": (io.BytesIO("# Caf\u00e9".encode("latin-1")), "notes.md"),
+                                       "next": "/?item=R001"}, content_type="multipart/form-data")
+        with self.client.get("/item/R001/files/2") as r:                   # opens in the browser
+            self.assertEqual(r.mimetype, "text/plain")
+        self.assertIn("enclosure 2 (R001/notes.md) is not UTF-8 text and may not print correctly",
+                      [p.message for p in run_checks(self.store, today=TODAY)])
 
     @unittest.skipUnless(shutil.which("pdflatex"), "pdflatex not installed")
     def test_notes_preview_and_issue(self):
         d = self.store.next_report_date(TODAY).isoformat()
         self.post(f"/reports/{d}/notes", {"notes": "- New filters\r\n  - Box of 6"})
         self.assertEqual(self.store.report(date.fromisoformat(d)).notes, "- New filters\n  - Box of 6")
-        with self.client.get(f"/reports/{d}/pdf") as r:
+        self.store.set_config("enclosures", "all")
+        page = self.client.get(f"/reports/{d}").data
+        self.assertIn(b'<option value="all" selected>All enclosures', page)  # defaults from settings
+        self.assertIn(b'<option value="changed" selected>', page)
+        with self.client.get(f"/reports/{d}/pdf?sheets=all&enclosures=none") as r:
             self.assertTrue(r.data.startswith(b"%PDF"))
-        self.post(f"/reports/{d}/issue", {"sheets": "none"})
+        with self.client.get(f"/reports/{d}/pdf?enclosures=some") as r:  # refused, back to the page
+            self.assertEqual(r.status_code, 302)
+        self.post(f"/reports/{d}/issue", {"sheets": "none", "enclosures": "none"})
         rec = self.store.report(date.fromisoformat(d))
         self.assertTrue(rec.issued and (self.store.reports_dir / rec.pdf).exists())
         self.assertIn(b"Open PDF", self.client.get(f"/reports/{d}").data)

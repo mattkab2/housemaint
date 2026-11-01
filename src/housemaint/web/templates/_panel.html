@@ -109,7 +109,7 @@
       <input type="hidden" name="next" value="{{ request.full_path }}">
       <input type="file" name="file" multiple required aria-label="Files to attach">
       <div class="row"><input type="text" name="title" placeholder="Title (optional)" class="grow" aria-label="Title"><button class="btn filled small"><svg class="i"><use href="#i-upload"/></svg>Attach</button></div>
-      <span class="faint small">PDFs and photos added this period print behind the item's sheet.</span>
+      <span class="faint small">PDFs, photos and Markdown (.md) files print behind the item's sheet: those added this period, unless the Reports page says otherwise.</span>
     </form>
     <div class="entries">
       {% for e in it.enclosures %}

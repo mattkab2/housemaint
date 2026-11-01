@@ -50,8 +50,9 @@ class AddonTests(unittest.TestCase):
         self.store.set_config("sheets", "all")             # e.g. a folder from before the option
         addon.prepare(self.store, {"git_history": True})   # option not set yet: its default applies
         self.assertEqual(self.store.config()["sheets"], "changed")
-        addon.prepare(self.store, {"sheets": "all", "git_history": True})
+        addon.prepare(self.store, {"sheets": "all", "enclosures": "all", "git_history": True})
         self.assertEqual(self.store.config()["sheets"], "all")
+        self.assertEqual(self.store.config()["enclosures"], "all")
 
     def test_options_missing_outside_home_assistant(self):
         self.assertEqual(addon.read_options(self.tmp / "none.json"), {})

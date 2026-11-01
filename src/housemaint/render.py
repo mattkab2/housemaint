@@ -3,11 +3,13 @@
 Only a small set of LaTeX packages is used, all from TeX Live's base,
 "latex-recommended" and "fonts-recommended" sets: geometry, fontenc,
 mathptmx, helvet, xcolor (+colortbl), array, tabularx, longtable, pdflscape
-and pdfpages.
+and pdfpages. Markdown enclosures are the exception: each is built on its own
+with LuaLaTeX and the markdown package (TeX Live's "luatex" and "latex-extra").
 """
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -24,22 +26,27 @@ from .latex import rich, tex
 from .layout import TableRow, paginate
 from .store import Store
 
-PRINTABLE = {".pdf": "pdf", ".png": "image", ".jpg": "image", ".jpeg": "image"}
+# Enclosures that can be printed. Markdown is rendered to a PDF first (see _markdown_pdf).
+PRINTABLE = {".pdf": "pdf", ".png": "image", ".jpg": "image", ".jpeg": "image",
+             ".md": "markdown", ".markdown": "markdown"}
+# Which enclosures print behind their sheet: those added during the period, all of them, or none.
+ENCLOSURE_MODES = ("new", "all", "none")
 TEMPLATES = Path(__file__).parent / "templates"
 QRCODE_STY = TEMPLATES / "qrcode.sty"  # LaTeX package shipped along, so no TeX install needs it
 _STEP_PREFIX = re.compile(r"^\s*(?:[-*•]|\[\s?\]|\d+[.)])\s*")
 
 
 class LatexError(RuntimeError):
-    """pdflatex is missing or failed."""
+    """pdflatex (or lualatex, for Markdown) is missing or failed."""
 
 
 @dataclass
 class Attachment:
     """An enclosure printed behind its item's sheet."""
-    name: str      # file name inside the LaTeX work folder
+    name: str      # file name inside the LaTeX work folder (for Markdown, the PDF it becomes)
     source: Path
-    kind: str      # "pdf" or "image"
+    kind: str      # "pdf", "image" or "markdown"
+    footer: str = ""  # Markdown: LaTeX for its pages' footer (item, enclosure, report)
 
 
 @dataclass
@@ -49,8 +56,8 @@ class Packet:
     attachments: list[Attachment] = field(default_factory=list)
 
 
-def _template() -> jinja2.Template:
-    """packet.tex, with Jinja delimiters that don't clash with LaTeX braces."""
+def _template(name: str = "packet.tex") -> jinja2.Template:
+    """A LaTeX template, with Jinja delimiters that don't clash with LaTeX braces."""
     env = jinja2.Environment(
         loader=jinja2.FileSystemLoader(TEMPLATES),
         block_start_string="<%", block_end_string="%>",
@@ -59,7 +66,7 @@ def _template() -> jinja2.Template:
         trim_blocks=True, lstrip_blocks=True,
         autoescape=False, undefined=jinja2.StrictUndefined,
     )
-    return env.get_template("packet.tex")
+    return env.get_template(name)
 
 
 def _summary_cells(row: Row) -> list[str]:
@@ -115,8 +122,9 @@ def _qr_text(link: str | None, item_id: str) -> str:
 
 
 def _sheet(row: Row, store: Store, cfg: dict, window: tuple[date, date],
-           attach: bool) -> tuple[dict, list[Attachment]]:
-    """Template context for one item's sheet, and the enclosures to print behind it.
+           attach: str) -> tuple[dict, list[Attachment]]:
+    """Template context for one item's sheet, and the enclosures to print behind it
+    (`attach` is one of ENCLOSURE_MODES; PDFs, photos and Markdown only).
     Log entries and enclosures dated after the report don't appear, so a report
     made late (a forgotten one) shows the log as it stood; the text sections
     (comments, next steps, ...) are printed as they are now."""
@@ -136,9 +144,13 @@ def _sheet(row: Row, store: Store, cfg: dict, window: tuple[date, date],
             continue
         path = store.enclosures_dir / e.file
         kind = PRINTABLE.get(path.suffix.lower())
-        printed = bool(attach and kind and e.added and start < e.added <= end and path.exists())
+        new = bool(e.added and e.added > start)
+        printed = bool(kind and path.exists() and (attach == "all" or attach == "new" and new))
         if printed:
-            attachments.append(Attachment(f"enc-{item.id}-{n}{path.suffix.lower()}", path, kind))
+            name = f"enc-{item.id}-{n}{'.pdf' if kind == 'markdown' else path.suffix.lower()}"
+            footer = (f"\\textbf{{{item.id}}}\\enspace {tex(item.title)}\\enspace\\textbullet\\enspace "
+                      f"{tex(e.title)}\\hfill Report {long(end)}")
+            attachments.append(Attachment(name, path, kind, footer))
         enclosures.append({"title": tex(e.title), "file": tex(Path(e.file).name),
                            "added": short(e.added), "printed": printed})
 
@@ -173,11 +185,13 @@ def select_sheets(summary: Summary, mode: str) -> list[Row]:
 
 
 def build_packet(store: Store, d: date, sheets: str | None = None,
-                 enclosures: bool | None = None, summary: Summary | None = None) -> Packet:
+                 enclosures: str | None = None, summary: Summary | None = None) -> Packet:
     """The LaTeX for the report dated `d`. `sheets` and `enclosures` default to config."""
     cfg = store.config()
     summary = summary or build_summary(store, d)
-    attach = cfg.get("print_new_enclosures", True) if enclosures is None else enclosures
+    attach = enclosures or cfg["enclosures"]
+    if attach not in ENCLOSURE_MODES:
+        raise ValueError(f"enclosures must be new, all or none (got {attach!r})")
     cells = {p: [_summary_cells(r) for r in sec.rows] for p, sec in summary.sections.items()}
 
     sheet_ctx, attachments = [], []
@@ -208,7 +222,7 @@ def build_checklist(store: Store, season: str, today: date) -> Packet:
     occ, rows = season_checklist(store, season, today)
     sheets = []
     for n, row in enumerate(rows, 1):
-        ctx, _ = _sheet(row, store, cfg, (today, today), attach=False)
+        ctx, _ = _sheet(row, store, cfg, (today, today), attach="none")
         ctx["label"] = f"sheetend:{row.item.id}:{n}"  # a task due twice gets two sheets
         sheets.append(ctx)
     cells = [["\\tickbox", f"\\mbox{{{r.item.id}}}", tex(r.item.title), tex(r.evolution), "", ""] for r in rows]
@@ -221,7 +235,7 @@ def build_checklist(store: Store, season: str, today: date) -> Packet:
     return Packet(source)
 
 
-def render_pdf(store: Store, d: date, sheets: str | None = None, enclosures: bool | None = None,
+def render_pdf(store: Store, d: date, sheets: str | None = None, enclosures: str | None = None,
                summary: Summary | None = None) -> tuple[bytes, list[str]]:
     """Returns (pdf, warnings). If an enclosure breaks the build, the packet
     is rebuilt without enclosures and a warning names them."""
@@ -231,7 +245,7 @@ def render_pdf(store: Store, d: date, sheets: str | None = None, enclosures: boo
     except LatexError as exc:
         if not packet.attachments:
             raise
-        pdf = compile_pdf(build_packet(store, d, sheets, False, summary).source)
+        pdf = compile_pdf(build_packet(store, d, sheets, "none", summary).source)
         names = ", ".join(f"{a.source.parent.name}/{a.source.name}" for a in packet.attachments)
         cause = next((l for l in str(exc).splitlines() if l.startswith("!")), "")
         return pdf, [f"Enclosures were left out because LaTeX couldn't include them ({names}). {cause}".strip()]
@@ -239,28 +253,47 @@ def render_pdf(store: Store, d: date, sheets: str | None = None, enclosures: boo
 
 def compile_pdf(source: str, attachments: list[Attachment] | None = None,
                 engine: str = "pdflatex") -> bytes:
-    """Compile LaTeX in a temporary folder, re-running while LaTeX asks
-    (for "Page x of y"), and return the PDF."""
+    """Compile LaTeX in a temporary folder, with the enclosures it includes
+    (Markdown ones rendered to PDF first), and return the PDF."""
+    with tempfile.TemporaryDirectory(prefix="housemaint-") as tmp:
+        work = Path(tmp)
+        shutil.copyfile(QRCODE_STY, work / QRCODE_STY.name)
+        for a in attachments or []:
+            if a.kind == "markdown":
+                _markdown_pdf(a, work)
+            else:
+                shutil.copyfile(a.source, work / a.name)
+        return _run_latex(engine, work, "report", source).read_bytes()
+
+
+def _markdown_pdf(a: Attachment, work: Path) -> None:
+    """Render a Markdown enclosure to work/<a.name> with LuaLaTeX. Images it
+    names are looked up beside it, among the item's other enclosures."""
+    job = Path(a.name).stem
+    shutil.copyfile(a.source, work / f"{job}.md")
+    source = _template("markdown.tex").render(file=f"{job}.md", footer=a.footer)
+    _run_latex("lualatex", work, job, source, {"TEXINPUTS": f"{a.source.parent}{os.pathsep}"})
+
+
+def _run_latex(engine: str, work: Path, job: str, source: str, env: dict | None = None) -> Path:
+    """Write <job>.tex in `work` and compile it, re-running while LaTeX asks
+    (for "Page x of y"); returns the PDF's path."""
     exe = shutil.which(engine)
     if not exe:
         raise LatexError(f"{engine} was not found. Install a TeX distribution (TeX Live or MiKTeX), "
                          "or use --tex to write the .tex file only.")
-    with tempfile.TemporaryDirectory(prefix="housemaint-") as tmp:
-        work = Path(tmp)
-        (work / "report.tex").write_text(source, encoding="utf-8")
-        shutil.copyfile(QRCODE_STY, work / QRCODE_STY.name)
-        for a in attachments or []:
-            shutil.copyfile(a.source, work / a.name)
-        for _ in range(3):
-            proc = subprocess.run([exe, "-interaction=nonstopmode", "-halt-on-error", "report.tex"],
-                                  cwd=work, capture_output=True, text=True, errors="replace", timeout=300)
-            log_path = work / "report.log"
-            log = log_path.read_text(errors="replace") if log_path.exists() else proc.stdout
-            if proc.returncode != 0 or not (work / "report.pdf").exists():
-                lines = log.splitlines()
-                first = next((i for i, l in enumerate(lines) if l.startswith("!")), None)
-                raise LatexError("LaTeX failed:\n" + "\n".join(
-                    lines[first:first + 8] if first is not None else lines[-20:]))
-            if "Rerun to get" not in log and "Rerun LaTeX" not in log:
-                break
-        return (work / "report.pdf").read_bytes()
+    (work / f"{job}.tex").write_text(source, encoding="utf-8")
+    pdf, log_path = work / f"{job}.pdf", work / f"{job}.log"
+    for _ in range(3):
+        proc = subprocess.run([exe, "-interaction=nonstopmode", "-halt-on-error", f"{job}.tex"],
+                              cwd=work, capture_output=True, text=True, errors="replace", timeout=300,
+                              env={**os.environ, **(env or {})})
+        log = log_path.read_text(errors="replace") if log_path.exists() else proc.stdout
+        if proc.returncode != 0 or not pdf.exists():
+            lines = log.splitlines()
+            first = next((i for i, l in enumerate(lines) if l.startswith("!")), None)
+            raise LatexError(f"LaTeX failed{'' if job == 'report' else f' on {job}'}:\n" + "\n".join(
+                lines[first:first + 8] if first is not None else lines[-20:]))
+        if "Rerun to get" not in log and "Rerun LaTeX" not in log:
+            break
+    return pdf

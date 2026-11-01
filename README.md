@@ -120,8 +120,13 @@ these additions:
 - **Procedure:** standing steps, one per line, printed with tick boxes.
 - **Reference:** standing notes such as part numbers, filter sizes and
   contractor contacts.
-- **Enclosures:** numbered. Any PDF, PNG or JPG added during the period is
-  printed behind the sheet (marked *attached*). If one can't be printed (a
+- **Enclosures:** numbered. Any PDF, PNG, JPG or Markdown (`.md`) file added
+  during the period is printed behind the sheet (marked *attached*). Markdown
+  is printed formatted (headings, lists, `- [ ]` tick boxes, tables, code),
+  with a footer naming the item and the enclosure; an image it shows
+  (`![](photo.jpg)`) must be attached to the same item; the `enclosures` setting, or
+  the choice on the Reports page, can print all of them or none instead. If
+  one can't be printed (a
   damaged or encrypted PDF, say), the packet is built without enclosures and
   you get a warning.
 - **Footer:** item, report date and "Page x of y", so loose pages can go back
@@ -207,7 +212,8 @@ pages, with **New item** (or the `N` key) on all of them:
   rules, notice, procedure and reference from a chosen date. Rounds already
   done keep their history; the open round is recalculated from the last
   completion.
-- **Reports**: edit the upcoming report's notes, preview its PDF, issue it,
+- **Reports**: edit the upcoming report's notes, choose which sheets and
+  enclosures to print (they start at the settings), preview the PDF, issue it,
   and view issued reports. A report date that passed without the report being
   issued is listed as **Missed** (the overview points it out too); it can
   still be previewed and issued. A late report prints the log as it stood on
@@ -304,7 +310,8 @@ task, or one whose consumables are removed, disappears (its entities are deleted
 ## Commands
 
 Install with `pip install -e .` (Python 3.11+). PDFs need `pdflatex`: TeX
-Live on Linux, MiKTeX on Windows. Run from the project folder, or point
+Live on Linux, MiKTeX on Windows. Printing Markdown enclosures also needs
+`lualatex` and the `markdown` package (see *LaTeX*). Run from the project folder, or point
 `--data` / `HOUSEMAINT_DATA` at the data folder.
 
 ```
@@ -338,7 +345,7 @@ maint enclose R006 permit.pdf --title "Electrical permit"
 maint note "Bike rack mounted in the garage"        adds to the next report's notes box
 maint note "  - Wall cleat added"                 (two spaces = sub-bullet)
 
-maint report [--date D] [--sheets all|changed|none] [--no-enclosures] [--tex]   preview only
+maint report [--date D] [--sheets all|changed|none] [--enclosures new|all|none] [--tex]   preview only
 maint issue  [--date D] [...same options]   saves the PDF in reports/ and starts the next period
 maint backup                            push the git history to its remote
 maint serve [--host H] [--port 8099]    run the web page
@@ -359,7 +366,7 @@ line is one step.
 | `summary_rows` | R 15, Q 11, P 13 | minimum rows per summary table |
 | `sheets` | changed | which items get a sheet: changed (not "No Change"), all, none; the add-on sets it from its options |
 | `sheet_past_rounds` | 6 | rounds listed on a P item's sheet |
-| `print_new_enclosures` | true | print enclosures added during the period |
+| `enclosures` | new | which enclosures print behind the sheets: new (added during the period), all (up to the report date), none; the add-on sets it from its options |
 | `git_commit` | true | commit each change when the folder is a git repo |
 
 ## LaTeX
@@ -368,8 +375,14 @@ The packet uses `pdflatex` with these packages: geometry, fontenc,
 mathptmx, helvet, xcolor (colortbl), array, tabularx, longtable, pdflscape
 and pdfpages. All of them come from TeX Live's base, latex-recommended and
 fonts-recommended sets. The template is
-`src/housemaint/templates/packet.tex`. It uses Jinja2 with `<< >>`,
-`<% %>` and `<# #>` delimiters so they don't clash with LaTeX braces.
+`src/housemaint/templates/packet.tex`.
+
+A Markdown enclosure is built on its own with `lualatex` and the `markdown`
+package (which parses the file, unchanged, in Lua; it also needs parskip and
+adjustbox), from `templates/markdown.tex`, and the PDF is printed like any
+other. These come from TeX Live's luatex and latex-extra sets. The templates
+use Jinja2 with `<< >>`, `<% %>` and `<# #>` delimiters so they don't clash
+with LaTeX braces.
 
 ## Tests
 

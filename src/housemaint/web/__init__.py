@@ -29,7 +29,7 @@ from ..dates import long, parse_date, short
 from ..engine import build_summary, evaluate, pause_at, replay, upcoming, window
 from ..migrate import DATA_VERSION, migrate
 from ..model import CATEGORIES, CYCLE_STATUSES, TEXT_FIELDS, Item
-from ..render import LatexError, build_checklist, compile_pdf, render_pdf
+from ..render import PRINTABLE, LatexError, build_checklist, compile_pdf, render_pdf
 from ..schedule import UNITS, Annual, AsNeeded, Interval, Schedule, Seasonal, describe_days
 from ..seasons import CODES, NAMES, ORDER, next_occurrence
 from ..store import LockError, Store
@@ -163,17 +163,20 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None) -
         return render_template("reports.html", page="reports", records=records, rec=rec, chosen=chosen,
                                seasons=seasons, missed=store.missed_reports(g.today),
                                upcoming_date=upcoming_date, window_start=start,
+                               cfg=store.config(),
                                known={i.id for i in store.items()} | set(store.former_ids()) if legacy else set(),
                                legacy_rows={p: [r for r in rec.rows if r["id"][:1] == p] for p in CATEGORIES},
                                summary=None if rec.issued else build_summary(store, chosen))
 
     @app.get("/reports/<d>/pdf")
     def report_pdf(d: str) -> Response:
-        """The issued PDF, or a freshly built preview of an upcoming report."""
+        """The issued PDF, or a freshly built preview of an upcoming report
+        (with the sheets and enclosures chosen on the Reports page)."""
         rec = store.report(date.fromisoformat(d))
         if rec.issued and rec.pdf and (store.reports_dir / rec.pdf).exists():
             return send_file(store.reports_dir / rec.pdf, mimetype="application/pdf")
-        pdf, _ = render_pdf(store, rec.date)
+        pdf, _ = render_pdf(store, rec.date, request.args.get("sheets") or None,
+                            request.args.get("enclosures") or None)
         return send_file(io.BytesIO(pdf), mimetype="application/pdf", max_age=0)
 
     @app.get("/checklist")
@@ -189,10 +192,12 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None) -
 
     @app.get("/item/<item_id>/files/<int:n>")
     def enclosure(item_id: str, n: int) -> Response:
-        """Download or view one enclosure."""
+        """Download or view one enclosure (Markdown as plain text, so it opens in the browser)."""
         item = store.get(item_id)
         enc = item.nth(item.enclosures, n, "enclosure")
-        return send_file(store.enclosures_dir / enc.file, download_name=Path(enc.file).name)
+        text = PRINTABLE.get(Path(enc.file).suffix.lower()) == "markdown"
+        return send_file(store.enclosures_dir / enc.file, download_name=Path(enc.file).name,
+                         mimetype="text/plain" if text else None)
 
     # ------------------------------------------------------------ changes
     @app.post("/items/new")
@@ -315,7 +320,8 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None) -
     @app.post("/reports/<d>/issue")
     def issue(d: str) -> Response:
         """Issue the report: store its PDF and start the next period."""
-        rec, warnings = actions.issue(store, date.fromisoformat(d), request.form.get("sheets") or None)
+        rec, warnings = actions.issue(store, date.fromisoformat(d), request.form.get("sheets") or None,
+                                      request.form.get("enclosures") or None)
         for w in warnings:
             flash(w, "error")
         flash(f"Issued the {long(rec.date)} report")

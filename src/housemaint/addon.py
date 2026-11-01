@@ -6,7 +6,7 @@ On every start:
   3. prepare the data folder (/config, which is /addon_configs/local_housemaint
      over Samba): create it if needed, version it with git, and commit anything
      that changed while the add-on was stopped (files copied in, hand edits);
-  4. copy the report options (QR link, which sheets to print) into
+  4. copy the report options (QR link, which sheets and enclosures to print) into
      config.json, so a report printed from a PC comes out the same;
   5. start the web page on the ingress port, answering only Home Assistant's
      ingress proxy (create_app also upgrades the data after an update), and log
@@ -45,7 +45,8 @@ from .store import Store
 OPTIONS = Path(os.environ.get("HOUSEMAINT_OPTIONS", "/data/options.json"))
 # Add-on options that are report settings in config.json: (log label, value when the
 # option is absent, as Home Assistant leaves a cleared optional field or a new option).
-REPORT_OPTIONS = {"qr_link": ("QR link on sheets", ""), "sheets": ("sheets printed", "changed")}
+REPORT_OPTIONS = {"qr_link": ("QR link on sheets", ""), "sheets": ("sheets printed", "changed"),
+                  "enclosures": ("enclosures printed", "new")}
 DATA = Path(os.environ.get("HOUSEMAINT_DATA", "/config"))
 PORT = int(os.environ.get("HOUSEMAINT_PORT", "8099"))
 # Home Assistant's Supervisor: the ingress proxy and the watchdog connect from here.
@@ -222,8 +223,10 @@ def self_test() -> int:
         store.save(task)
         sample, warnings = render_pdf(store, d)       # landscape summary, sheets, QR codes
         store.add_enclosure(item, "sample.pdf", sample, "Sample", d)
+        store.add_enclosure(item, "notes.md", "# Notes\n\n- [ ] **Task** & 50%\n\n| A | B |\n|---|---|\n| 1 | 2 |\n"
+                            "\n```\ncode\n```\n".encode(), "Sample notes", d)
         store.save(item)
-        pdf, more = render_pdf(store, d)              # ... plus an enclosure (pdfpages)
+        pdf, more = render_pdf(store, d)              # ... plus enclosures (pdfpages; LuaLaTeX's markdown)
         checklists = [compile_pdf(build_checklist(store, season, d).source)   # with and without tasks
                       for season in ("spring", "summer", "fall", "winter")]
         if warnings or more or not all(p.startswith(b"%PDF") for p in [pdf, *checklists]):

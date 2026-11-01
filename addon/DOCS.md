@@ -97,6 +97,11 @@ task, or one whose consumables are removed, disappears (its entities are deleted
 - **sheets**: which items get a tracking sheet in the PDF. `changed` (the
   default) leaves out items marked "No Change"; they're still on the summary
   page. `all` prints every item's sheet; `none` prints the summary page only.
+- **enclosures**: which enclosures (PDFs, photos and Markdown files attached to an item) are
+  printed behind its sheet. `new` (the default) prints those added since the
+  last report; `all` prints every one added up to the report date; `none`
+  prints none. Other files are only listed on the sheet. The Reports page
+  starts at this choice and can change it for one report.
 - **git_history**: keep the git history of the data folder (on by default).
 - **mqtt**: report consumables to Home Assistant when the Mosquitto broker app is
   installed (on by default).

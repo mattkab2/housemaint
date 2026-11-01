@@ -54,7 +54,7 @@ PYTHONPATH=src python tests/test_upgrade.py --update-golden # only when a printo
 python tools/build_addon.py                                  # -> dist/housemaint/
 ```
 
-Tests needing pdflatex or Flask skip themselves when those are missing.
+Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselves when those are missing.
 
 ## How it works (the parts that are easy to break)
 
@@ -83,6 +83,15 @@ Tests needing pdflatex or Flask skip themselves when those are missing.
 - **Backdated reports** print log entries and enclosures only up to the report
   date; text fields (comments, next steps, ...) are printed as they are now.
 - **Sheets:** `sheets: changed` (default) leaves out items marked "No Change".
+  `enclosures: new` (default) prints enclosures added in the window behind
+  their sheet; `all` prints those added up to the report date; `none` none.
+  The Reports page's drop-downs override both for Preview and Issue.
+- **Markdown enclosures** (`.md`) print from the unchanged file: each is built
+  on its own with LuaLaTeX and the `markdown` package (`templates/markdown.tex`,
+  `render._markdown_pdf`) and included like a PDF. The main report stays on
+  pdflatex without shell escape. Images resolve among the item's enclosures
+  (TEXINPUTS) and are shrunk to fit. The image adds texlive-luatex and
+  texmf-dist-latexextra (~350 MB).
 - **Seasonal checklist:** calendar-scheduled P tasks due in the next occurrence
   of the chosen season, a line per due date and a sheet per occurrence; built
   on request, never stored.
@@ -108,7 +117,7 @@ Tests needing pdflatex or Flask skip themselves when those are missing.
   Pi, included in HA backups. Don't switch to a GitHub add-on repository: the
   slug would change, giving a new empty data folder and breaking the QR links
   on every printed sheet (`qr_link` contains `local_housemaint`).
-- Options: `qr_link`, `sheets`, `git_history`, `mqtt`.
+- Options: `qr_link`, `sheets`, `enclosures`, `git_history`, `mqtt`.
 - MQTT: Mosquitto is installed and working; entity names like
   `sensor.housemaint_p_hvac02_remaining` are confirmed in the owner's HA. The
   add-on looks for the broker every minute until it finds one (start order

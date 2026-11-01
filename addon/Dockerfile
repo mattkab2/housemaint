@@ -2,10 +2,12 @@
 # folder tools/build_addon.py makes (the program's source is in app/).
 FROM ghcr.io/home-assistant/base-python:3.13-alpine3.24
 
-# pdflatex with only the TeX Live parts the report uses (see render.py), and
+# pdflatex with only the TeX Live parts the report uses (see render.py); LuaLaTeX
+# and the latexextra collection for the markdown package (Markdown enclosures);
 # git for the data folder's history. Git runs as root on files that arrive
 # over Samba, so it is told to trust any folder.
 RUN apk add --no-cache git texlive texmf-dist-latexrecommended texmf-dist-fontsrecommended \
+        texlive-luatex texmf-dist-latexextra \
     && git config --system --add safe.directory '*'
 
 COPY requirements.txt /tmp/requirements.txt

@@ -242,7 +242,7 @@ Item & Title & Evolution & << t.last_column >>\\
 <% endif %>
 \par\label{<< s.label >>}
 <% for a in s.attachments %>
-\includepdf[pages=<% if a.kind == "pdf" %>-<% else %>1<% endif %>]{<< a.name >>}
+\includepdf[pages=<% if a.kind == "image" %>1<% else %>-<% endif %>]{<< a.name >>}
 <% endfor %>
 <% endfor %>
 

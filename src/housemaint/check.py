@@ -11,12 +11,13 @@ import shutil
 import time
 from dataclasses import dataclass
 from datetime import date, timedelta
+from pathlib import Path
 
 from .dates import from_iso
 from .migrate import DATA_VERSION, data_version
 from .model import CYCLE_STATUSES, Item
 from .schedule import Schedule
-from .render import PRINTABLE, LatexError, build_packet, compile_pdf
+from .render import ENCLOSURE_MODES, PRINTABLE, LatexError, build_packet, compile_pdf
 from .store import ReportRecord, Store
 
 
@@ -78,6 +79,11 @@ def _item_problems(store: Store, item: Item, soon: date) -> list[Problem]:
                 warn(f"{label} is not a valid PDF and won't print")
             elif b"/Encrypt" in data:
                 warn(f"{label} is password-protected or encrypted and won't print")
+        elif PRINTABLE.get(path.suffix.lower()) == "markdown":
+            try:
+                path.read_bytes().decode("utf-8")
+            except UnicodeDecodeError:
+                warn(f"{label} is not UTF-8 text and may not print correctly")
     return out
 
 
@@ -117,6 +123,8 @@ def run_checks(store: Store, today: date | None = None, compile_test: bool = Fal
             err("config.json", "report_interval_days must be at least 1")
         if cfg["sheets"] not in ("all", "changed", "none"):
             err("config.json", "sheets must be all, changed or none")
+        if cfg["enclosures"] not in ENCLOSURE_MODES:
+            err("config.json", "enclosures must be new, all or none")
     except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
         err("config.json", f"invalid: {exc}")
         return problems
@@ -165,6 +173,10 @@ def run_checks(store: Store, today: date | None = None, compile_test: bool = Fal
                     "so changes made on this machine aren't being recorded")
     if not shutil.which("pdflatex"):
         warn("pdflatex", "not installed here, so PDFs can't be built on this machine")
+    markdown = any(PRINTABLE.get(Path(e.file).suffix.lower()) == "markdown"
+                   for item in loaded.values() for e in item.enclosures)
+    if markdown and not shutil.which("lualatex"):
+        warn("lualatex", "not installed here, so Markdown enclosures can't be printed on this machine")
 
     if not any(p.level == "error" for p in problems):
         d = store.next_report_date(today)

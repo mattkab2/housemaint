@@ -69,20 +69,24 @@ class CompileTests(unittest.TestCase):
         path.write_bytes(compile_pdf(src))
         return path
 
-    def test_new_enclosures_are_printed_behind_the_sheet(self):
+    def test_enclosures_are_printed_behind_the_sheet(self):
         it = Item(id="R001", title="Deck", origin=date(2026, 9, 1))
         src = self._enclosure_pdf()
         self.store.add_enclosure(it, src.name, src.read_bytes(), "Receipt", date(2026, 10, 10))
         it.add_event(date(2026, 10, 10), "updated", field="enclosures")  # as actions.enclose records
-        old = self.tmp / "old.pdf"
-        shutil.copy(self._enclosure_pdf(), old)
-        self.store.add_enclosure(it, old.name, old.read_bytes(), "Old permit", date(2026, 9, 2))  # before the window
+        self.store.add_enclosure(it, "old.pdf", src.read_bytes(), "Old permit", date(2026, 9, 2))  # before the window
+        self.store.add_enclosure(it, "later.pdf", src.read_bytes(), "Later", date(2026, 10, 25))  # after the report
         self.store.save(it)
-        source = build_packet(self.store, date(2026, 10, 18)).source
-        self.assertEqual(source.count("\\includepdf"), 1)
-        pdf, warnings = render_pdf(self.store, date(2026, 10, 18))
+        d = date(2026, 10, 18)
+        count = lambda mode: build_packet(self.store, d, enclosures=mode).source.count("\\includepdf")
+        self.assertEqual([count(None), count("new"), count("all"), count("none")], [1, 1, 2, 0])
+        self.store.set_config("enclosures", "all")
+        self.assertEqual(count(None), 2)
+        with self.assertRaises(ValueError):
+            count("some")
+        pdf, warnings = render_pdf(self.store, d, enclosures="new")
         self.assertEqual(warnings, [])
-        without, _ = render_pdf(self.store, date(2026, 10, 18), enclosures=False)
+        without, _ = render_pdf(self.store, d, enclosures="none")
         if not shutil.which("pdfinfo"):
             self.skipTest("pdfinfo not installed; can't count pages")
         self.assertEqual(self._pages(pdf), self._pages(without) + 1)
@@ -92,6 +96,48 @@ class CompileTests(unittest.TestCase):
         path.write_bytes(pdf)
         out = subprocess.run(["pdfinfo", str(path)], capture_output=True, text=True).stdout
         return int(re.search(r"^Pages:\s+(\d+)", out, re.M).group(1))
+
+    def test_old_enclosure_setting_still_counts(self):
+        self.assertEqual(self.store.config()["enclosures"], "new")
+        self.store.set_config("enclosures", None)              # a config.json from before 1.1.0
+        self.store.set_config("print_new_enclosures", False)   # with the setting it replaced
+        self.assertEqual(self.store.config()["enclosures"], "none")
+        self.store.set_config("enclosures", "all")
+        self.assertEqual(self.store.config()["enclosures"], "all")
+        self.assertNotIn("print_new_enclosures", self.store.config())
+
+    @unittest.skipUnless(shutil.which("lualatex") and shutil.which("kpsewhich") and subprocess.run(
+        ["kpsewhich", "markdown.sty"], capture_output=True).stdout, "lualatex or the markdown package not installed")
+    def test_markdown_enclosure_is_rendered_behind_the_sheet(self):
+        it = Item(id="R001", title="Water heater", origin=date(2026, 9, 1))
+        md = ("# Flush\n\nDrain **2 gallons**; 100% of the 1/2\" fittings & $5 parts_list.\n\n"
+              "- [ ] Gas off\n- [x] Drain open\n\n| Part | Size |\n|---|---|\n| Anode | 3/4\" |\n\n"
+              "![Valve](valve.png)\n")
+        self.store.add_enclosure(it, "valve.png", self._enclosure_png(), "Valve", date(2026, 9, 2))
+        self.store.add_enclosure(it, "flush.md", md.encode(), "Flush notes", date(2026, 10, 10))
+        it.add_event(date(2026, 10, 10), "updated", field="enclosures")
+        self.store.save(it)
+        d = date(2026, 10, 18)
+        self.assertIn("\\includepdf[pages=-]{enc-R001-2.pdf}", build_packet(self.store, d).source)
+        pdf, warnings = render_pdf(self.store, d)
+        self.assertEqual(warnings, [])
+        without, _ = render_pdf(self.store, d, enclosures="none")
+        if shutil.which("pdfinfo"):
+            self.assertEqual(self._pages(pdf), self._pages(without) + 1)
+        self.store.add_enclosure(it, "broken.md", b"![](missing.png)\n", "Broken", date(2026, 10, 11))
+        self.store.save(it)
+        pdf, warnings = render_pdf(self.store, d)     # a bad Markdown file drops the enclosures, with a warning
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        self.assertIn("broken.md", warnings[0])
+
+    def _enclosure_png(self) -> bytes:
+        src = "\\documentclass{article}\\begin{document}Valve\\end{document}"
+        path = self.tmp / "valve.pdf"
+        path.write_bytes(compile_pdf(src))
+        if not shutil.which("pdftoppm"):
+            self.skipTest("pdftoppm not installed; can't make a test image")
+        subprocess.run(["pdftoppm", "-png", "-r", "20", "-singlefile", str(path), str(self.tmp / "valve")], check=True)
+        return (self.tmp / "valve.png").read_bytes()
 
     def test_broken_enclosure_falls_back_with_warning(self):
         bad = self.tmp / "broken.pdf"

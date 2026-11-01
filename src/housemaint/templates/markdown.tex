@@ -1,0 +1,33 @@
+<# A Markdown enclosure. It is built on its own with LuaLaTeX (the markdown
+   package parses the file, unchanged, in Lua) and the PDF is printed behind
+   its item's sheet like any other. Same paper and fonts as the sheets; the
+   footer names the item and the enclosure, so loose pages go back in order.
+   Delimiters as in packet.tex; values arrive already escaped for LaTeX. #>
+\documentclass[12pt]{article}
+\usepackage[letterpaper,margin=0.5in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.92]{helvet}
+\usepackage[table]{xcolor}
+\usepackage{parskip}
+\usepackage[export]{adjustbox}
+\usepackage[pipeTables, taskLists, fencedCode, strikeThrough, smartEllipses, notes]{markdown}
+<# Images (other files of the same item; see _markdown_pdf) in place, shrunk to
+   fit rather than at their own size, which for a phone photo is several feet. #>
+\markdownSetup{renderers={image={\begin{center}%
+  \includegraphics[max width=\linewidth, max height=0.6\textheight]{#3}\end{center}}}}
+
+\setcounter{secnumdepth}{0}
+\frenchspacing
+\makeatletter
+\def\ps@enclosure{\let\@oddhead\@empty\let\@evenhead\@empty
+  \def\@oddfoot{\sffamily\footnotesize << footer >>\enspace\textbullet\enspace Page \thepage\ of \pageref{enclosureend}}%
+  \let\@evenfoot\@oddfoot}
+\makeatother
+\pagestyle{enclosure}
+
+\begin{document}
+\raggedright
+\markdownInput{<< file >>}
+\par\label{enclosureend}
+\end{document}

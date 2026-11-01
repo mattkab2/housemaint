@@ -22,7 +22,7 @@ from .dates import long, parse_date, short
 from .engine import build_summary, replay
 from .migrate import DATA_VERSION, migrate
 from .model import CATEGORIES, TEXT_FIELDS, category_prefix
-from .render import LatexError, build_packet, render_pdf
+from .render import ENCLOSURE_MODES, LatexError, build_packet, render_pdf
 from .schedule import describe_days, parse_cli, parse_days
 from .store import LockError, Store
 
@@ -295,12 +295,11 @@ def cmd_report(store: Store, a) -> int:
     d = _report_date(store, a.date)
     if _stop_on_errors(store):
         return 1
-    enclosures = False if a.no_enclosures else None
     out = Path(a.out or f"maintenance-{d.isoformat()}.{'tex' if a.tex else 'pdf'}")
     if a.tex:
-        out.write_text(build_packet(store, d, a.sheets, enclosures).source, encoding="utf-8")
+        out.write_text(build_packet(store, d, a.sheets, a.enclosures).source, encoding="utf-8")
     else:
-        pdf, warnings = render_pdf(store, d, a.sheets, enclosures)
+        pdf, warnings = render_pdf(store, d, a.sheets, a.enclosures)
         _warn(warnings)
         out.write_bytes(pdf)
     print(f"Wrote {out}")
@@ -312,7 +311,7 @@ def cmd_issue(store: Store, a) -> int:
     d = _report_date(store, a.date)
     if _stop_on_errors(store):
         return 1
-    rec, warnings = actions.issue(store, d, a.sheets, False if a.no_enclosures else None, a.force)
+    rec, warnings = actions.issue(store, d, a.sheets, a.enclosures, a.force)
     _warn(warnings)
     print(f"Issued {long(d)} report: {store.reports_dir / rec.pdf}")
     return 0
@@ -372,7 +371,9 @@ def build_parser() -> argparse.ArgumentParser:
     report_opts = (report_date,
                    ("--sheets", {"choices": ["all", "changed", "none"],
                                  "help": "which item sheets to include (default from config)"}),
-                   ("--no-enclosures", _flag("don't print enclosures added during the period")))
+                   ("--enclosures", {"choices": list(ENCLOSURE_MODES),
+                                     "help": "which enclosures to print behind the sheets: new (added "
+                                             "during the period), all or none (default from config)"}))
 
     add("init", cmd_init, "create an empty data folder", ("--git", _flag("also version it with git")))
     add("check", cmd_check, "validate every file in the data folder",

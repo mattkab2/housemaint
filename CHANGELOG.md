@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0
+
+- The Reports page has a choice of which enclosures to print behind the
+  sheets: new ones only (added since the last report, as before), all, or
+  none. It starts at the new **enclosures** add-on option (default `new`).
+- Preview PDF now uses the sheets and enclosures chosen on the Reports page,
+  so the preview matches what Issue stores. Both drop-downs start at the
+  add-on options instead of "as in settings".
+- Markdown (`.md`) enclosures print formatted behind the sheet: headings,
+  lists, tick boxes (`- [ ]`), tables, code and images attached to the same
+  item, with a footer naming the item and enclosure. The file is used as is;
+  the LaTeX `markdown` package renders it with LuaLaTeX, which makes the
+  add-on image about 350 MB larger. On the web page a Markdown file opens as
+  text, and `maint check` warns about one that isn't UTF-8.
+- Command line: `--enclosures new|all|none` replaces `--no-enclosures`. The
+  `print_new_enclosures` setting is replaced by `enclosures`; an old `false`
+  still means none.
+
 ## 1.0.0 (data format 4)
 - Official release as a private Git repository
 

@@ -47,8 +47,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "sheets": "changed",
     # Past rounds listed on a recurring item's sheet.
     "sheet_past_rounds": 6,
-    # Print enclosures added during the period behind their item's sheet.
-    "print_new_enclosures": True,
+    # Which enclosures print behind their item's sheet: "new" (added during the
+    # period), "all" or "none". The add-on sets it from its options.
+    "enclosures": "new",
     # Types of ongoing (P) task: code -> name. The code is part of the ID (P-HVAC01).
     "ongoing_types": ONGOING_TYPES,
     # Commit every change when the data folder is a git repository.
@@ -175,12 +176,14 @@ class Store:
     def config(self) -> dict[str, Any]:
         """DEFAULT_CONFIG overlaid with config.json (nested dicts are merged), so a
         setting added by an update takes its default until it's changed."""
-        cfg = json.loads(json.dumps(DEFAULT_CONFIG))
-        for key, value in self.raw_config().items():
+        cfg, raw = json.loads(json.dumps(DEFAULT_CONFIG)), self.raw_config()
+        for key, value in raw.items():
             if isinstance(value, dict) and isinstance(cfg.get(key), dict):
                 cfg[key].update(value)
             else:
                 cfg[key] = value
+        if cfg.pop("print_new_enclosures", True) is False and "enclosures" not in raw:
+            cfg["enclosures"] = "none"  # the setting it replaced (before 1.1.0)
         return cfg
 
     @property

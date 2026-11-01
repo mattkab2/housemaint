@@ -87,22 +87,27 @@
           <textarea name="notes" rows="5" placeholder="- Bike rack mounted in the garage">{{ rec.notes }}</textarea></label>
         <div><button class="btn small">Save notes</button></div>
       </form>
-      <div class="row" style="margin-top:16px">
-        <a class="btn tonal" href="{{ url_for('report_pdf', d=chosen.isoformat()) }}" target="viewer">Preview PDF</a>
+      {# One form: Preview sends the same choices to the PDF view as Issue does. #}
+      <form method="post" action="{{ url_for('issue', d=chosen.isoformat()) }}" class="row" style="margin-top:16px">
+        <select name="sheets" aria-label="Which sheets to print">
+          {% for value, label in (('all', 'A sheet for every item'), ('changed', 'Sheets for changed items only'), ('none', 'Summary page only')) %}
+          <option value="{{ value }}" {% if cfg.sheets == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <select name="enclosures" aria-label="Which enclosures to print">
+          {% for value, label in (('new', 'New enclosures only'), ('all', 'All enclosures'), ('none', 'No enclosures')) %}
+          <option value="{{ value }}" {% if cfg.enclosures == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn tonal" formmethod="get" formaction="{{ url_for('report_pdf', d=chosen.isoformat()) }}" formtarget="viewer">Preview PDF</button>
         <span class="grow faint small">Building the PDF takes a few seconds.</span>
-        <form method="post" action="{{ url_for('issue', d=chosen.isoformat()) }}" class="row">
-          <select name="sheets" aria-label="Which sheets to print">
-            <option value="">Sheets as in settings</option><option value="all">A sheet for every item</option>
-            <option value="changed">Sheets for changed items only</option><option value="none">Summary page only</option>
-          </select>
-          <button class="btn filled" type="button" data-open="#issue-dialog">Issue report</button>
-          <dialog id="issue-dialog" aria-labelledby="issue-title">
-            <h2 id="issue-title">Issue the {{ chosen|long }} report?</h2>
-            <p class="muted">Its PDF is stored and the next report starts counting changes from {{ chosen|short }}. Notes can't be edited after this.</p>
-            <div class="actions"><button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Issue report</button></div>
-          </dialog>
-        </form>
-      </div>
+        <button class="btn filled" type="button" data-open="#issue-dialog">Issue report</button>
+        <dialog id="issue-dialog" aria-labelledby="issue-title">
+          <h2 id="issue-title">Issue the {{ chosen|long }} report?</h2>
+          <p class="muted">Its PDF is stored and the next report starts counting changes from {{ chosen|short }}. Notes can't be edited after this.</p>
+          <div class="actions"><button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Issue report</button></div>
+        </dialog>
+      </form>
     </section>
     <iframe class="viewer" name="viewer" title="Report preview" style="height:calc(100vh - 420px);min-height:420px"
       srcdoc="<body style='margin:0;display:grid;place-items:center;height:100vh;font:14px system-ui,sans-serif;color:#78837d'>Choose Preview PDF to see the printout here.</body>"></iframe>
