@@ -285,6 +285,26 @@ An ongoing task can list the consumables it replaces each time it's done
 `Furnace filter: 16x25x1 MERV 8`). The list prints on the task's sheet, and the
 task is reported to Home Assistant over MQTT.
 
+**Parts on their own seasons.** In a seasonal task, a consumable can be due
+in only some of the task's seasons: add them after `@`. A spring-and-fall
+filter task with a yearly water panel and a summer-only filter:
+
+```
+Main filter: 20x25x4 @ Spring, Fall
+Water panel: Aprilaire #12 @ Fall
+AUX filter: 16x20x1 @ Spring
+```
+
+Each round then lists only the parts due that season, on its sheet and in
+the item panel. **Complete** shows a row per part: the parts due are set to
+"Replaced" (on the completion date, or the date you give), and a due part
+can be "Skipped this round" instead (it then waits for its next season). A
+part that isn't due can be marked replaced early. Every due part must be
+replaced or skipped before the round completes. **More → Record a
+replacement** notes a part changed between rounds (a filter that clogged
+early); it doesn't complete the round. Each part is also reported to Home
+Assistant on its own (below). A part never replaced counts as due.
+
 **Setup, once:** install the **Mosquitto broker** app from the app store,
 start it, accept the MQTT integration Home Assistant then offers, and restart
 this add-on. Its log shows "MQTT: connected". Without a broker the add-on
@@ -321,6 +341,16 @@ still done in the add-on.
 `next_due`, `days_remaining` and `percent_remaining` are null for a deferred
 task (`"paused": true`) or an as-needed one with nothing under way. A cancelled
 task, or one whose consumables are removed, disappears (its entities are deleted).
+
+A task whose parts have their own seasons also gets the same four entities
+per part, on the task's device, named after the part: for "Main filter" on
+P-HVAC02, `sensor.housemaint_p_hvac02_main_filter_remaining`, `_next_due`,
+`_last_replaced` and `binary_sensor.housemaint_p_hvac02_main_filter_due`. The
+part's state is on `housemaint/consumable/<key>_<part>/state`, and the task's
+document lists them all under `"parts"` (with `name`, `part`, `seasons` and
+the same timing fields as the task). The task's own Remaining is then its
+lowest part's, and it is Due while any part is. Renaming a part replaces its
+entities.
 `housemaint/status` is `online` while the add-on runs.
 
 ## Commands
@@ -355,6 +385,9 @@ maint status P-HVAC01 scheduling            P items: scheduling | in-progress
 maint complete P-HVAC01 --log "Flame sensor cleaned"   (for P items the text is also the round's result)
 maint cancel R011 / maint reopen R011   (reopen shows as "Reopened")
 maint skip P-PLMB01 [--log reason]          close this round without doing it
+maint complete P-HVAC02 --part "Main filter=2026-11-07" --part "AUX filter=skipped"
+                                            parts with their own seasons: what was replaced, when
+maint replaced P-HVAC02 "Main filter"       a part changed between rounds
 maint defer R011 / maint delay R015 --until 04/15/27 / maint resume R011
 maint correct ID log|event|origin|enclosure [N] ...   see "Correcting mistakes"
 maint rename R006 "Kitchen Circuit Upgrade"

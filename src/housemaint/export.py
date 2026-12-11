@@ -23,6 +23,10 @@ day that happened). For ongoing (P) tasks, round is the open round, round_status
 seasonal round: the season's last day); next_due is null for an as-needed task
 and while deferred. last_done is the last completion (P tasks: of a round, not
 counting skipped ones).
+
+A seasonal task whose consumables have their own seasons also lists "parts":
+[{"name", "part", "seasons", "last_replaced", "next_due"}], next_due being the
+last day of the season the part is next due in (null while deferred).
 """
 
 from __future__ import annotations
@@ -30,7 +34,7 @@ from __future__ import annotations
 import json
 from datetime import date
 
-from .engine import replay
+from .engine import part_due, replay
 from .migrate import DATA_VERSION
 from .model import Item
 from .store import Store, _write_atomic
@@ -66,7 +70,17 @@ def item_status(item: Item, today: date, lead: int = 14) -> dict:
         "round_status": s.status if rnd else None,
         "next_due": _iso(rnd.deadline) if rnd and not rnd.open_ended else None,
         "last_done": _iso(last_done), "related": item.related, "consumables": item.consumables,
+        **({"parts": [_part(item, s, c, status == "deferred") for c in item.consumables]}
+           if item.part_seasons else {}),
     }
+
+
+def _part(item: Item, s, c: dict, deferred: bool) -> dict:
+    """One consumable's entry under "parts"."""
+    p = s.parts.get(c["name"])
+    occ = None if deferred or s.closed else part_due(item, s, c)
+    return {"name": c["name"], "part": c["part"], "seasons": item.seasons_of(c),
+            "last_replaced": _iso(p and p.last), "next_due": _iso(occ.end if occ else None)}
 
 
 def status_json(store: Store, today: date) -> str:

@@ -67,8 +67,9 @@
       $("#event-title").textContent = words[0];
       $("[data-submit-label]", dialog).textContent = words[0];
       $("[data-note-label]", dialog).textContent = words[1];
-      var until = $("[data-verb-only=delay]", dialog);
-      until.style.display = verb === "delay" ? "" : "none";
+      $$("[data-verb-only]", dialog).forEach(function (el) {
+        el.style.display = el.getAttribute("data-verb-only") === verb ? "" : "none";
+      });
       form.elements.until.required = verb === "delay";
       openDialog(dialog);
     });

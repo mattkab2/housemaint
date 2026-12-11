@@ -28,6 +28,9 @@ Formats:
     3  ongoing tasks may list consumables. Nothing to convert; the number
        exists so an older version won't run and silently drop them.
     4  items may be linked to each other ("related"). Nothing to convert, as for 3.
+    5  consumables may have their own seasons; completions may list the parts
+       replaced, and "replaced" events record parts changed between rounds.
+       Nothing to convert, as for 3.
 """
 
 from __future__ import annotations
@@ -42,7 +45,7 @@ from typing import Callable
 from .model import make_id
 from .store import Store, _dump, _write_atomic, renumber_files
 
-DATA_VERSION = 4
+DATA_VERSION = 5
 
 # Words in a title that suggest an ongoing task's type, tried in this order.
 _TYPE_WORDS = [
@@ -102,6 +105,7 @@ MIGRATIONS: dict[int, Callable[[Path], list[str] | None]] = {
     1: _typed_ongoing_ids,
     2: lambda root: [],  # consumables are a new, optional field
     3: lambda root: [],  # so are links
+    4: lambda root: [],  # and part seasons, completion parts, "replaced" events
 }
 
 SNAPSHOTS_KEPT = 3

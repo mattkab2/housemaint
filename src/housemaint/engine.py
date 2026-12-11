@@ -39,6 +39,19 @@ Pausing (any item)
       covering the day it happened, so the paper record shows why the item
       left the table.
 
+Consumables (parts)
+    * each part's last replacement and next due season are replayed too:
+      a completion replaces every part due in its round (or, if it lists
+      parts, those it lists, on their own dates; a due part it marks skipped
+      waits for its next season); a skipped round skips its due parts; a
+      "replaced" event records a part changed between rounds;
+    * a part falls due in the first of its seasons after the latest round
+      that covered it (replaced or skipped) or season it was replaced in;
+      a part never replaced is due from the task's start;
+    * the parts due in a round are those due by then; for rounds after the
+      open one, those whose seasons include the round's (seasonal tasks only:
+      on other schedules every part is due every round).
+
 History before 10/2026 comes from the LibreOffice summaries (05/29-10/04/2026).
 Where a printed label can't be derived from the history ("Attempted",
 "Quoted", or "Updated" with no log entry behind it), an "imported" event dated
@@ -55,9 +68,16 @@ from typing import Iterator
 
 from .dates import from_iso
 from .model import CATEGORIES, CYCLE_STATUSES, Category, Item
-from .schedule import Round, Schedule
-from .seasons import Occurrence, next_occurrence
+from .schedule import Round, Schedule, Seasonal
+from .seasons import Occurrence, first_scheduled, next_occurrence, season_of
 from .store import Store
+
+
+@dataclass
+class Part:
+    """A consumable's replay state."""
+    last: date | None = None          # last replaced
+    covered: Occurrence | None = None  # latest season it was replaced or skipped in
 
 
 @dataclass
@@ -67,6 +87,7 @@ class PastRound:
     closed: date
     result: str = ""
     skipped: bool = False
+    parts_before: dict[str, Part] = field(default_factory=dict)  # to undo on reopen
 
     @property
     def label(self) -> str:
@@ -97,6 +118,7 @@ class State:
     round: Round | None = None              # P items: the open round
     done: list[PastRound] = field(default_factory=list)  # P items: closed rounds, oldest first
     status: str | None = None               # P items: the open round's status
+    parts: dict[str, Part] = field(default_factory=dict)  # P items: consumables, by name
 
     def end_delay(self, on: date) -> None:
         """Lift a delay that has run out by `on`."""
@@ -118,7 +140,9 @@ def replay(item: Item, end: date, lead: int = 14) -> State:
         if sched and e.event in ("completed", "skipped"):
             rnd = s.round or (sched.on_demand(e.date) if e.event == "completed" else None)
             if rnd is not None:
-                s.done.append(PastRound(rnd, e.date, e.data.get("result", ""), e.event == "skipped"))
+                s.done.append(PastRound(rnd, e.date, e.data.get("result", ""), e.event == "skipped",
+                                        {k: replace(v) for k, v in s.parts.items()}))
+                _close_parts(item, s, rnd, e)
             s.round = sched.next_round(e.date, lead, rnd)
             s.status = s.pause = None
         elif e.event in ("completed", "cancelled"):
@@ -127,8 +151,12 @@ def replay(item: Item, end: date, lead: int = 14) -> State:
             if s.closed:
                 s.closed = None
             else:
-                s.round = s.done.pop().round
+                undone = s.done.pop()
+                s.round, s.parts = undone.round, undone.parts_before
             s.reopened = e.date
+        elif e.event == "replaced":
+            for name in e.data.get("parts", []):
+                _replace(s, name, e.date, None)
         elif e.event == "status":
             s.status = e.data.get("status")
             if s.round is None and sched:  # an as-needed task: work starting opens a round
@@ -161,6 +189,59 @@ def replay(item: Item, end: date, lead: int = 14) -> State:
     return s
 
 
+def _replace(s: State, name: str, when: date, rnd: Round | None) -> None:
+    """Part `name` replaced on `when` (in round `rnd`, if it closed one)."""
+    p = s.parts.setdefault(name, Part())
+    p.last = max(p.last or when, when)
+    _cover(p, season_of(when))
+    if rnd is not None and rnd.occ is not None:
+        _cover(p, rnd.occ)
+
+
+def _cover(p: Part, occ: Occurrence) -> None:
+    """The part is done for season `occ` (never moves back)."""
+    p.covered = max(p.covered or occ, occ)
+
+
+def _close_parts(item: Item, s: State, rnd: Round, e) -> None:
+    """Update the parts for round `rnd`, closed by completion or skip event `e`."""
+    due = {c["name"] for c in due_parts(item, s, rnd)}
+    given = e.data.get("parts") if e.event == "completed" else None
+    for c in item.consumables:
+        name = c["name"]
+        if given is None:
+            when = e.date if e.event == "completed" and name in due else None
+        else:
+            v = given.get(name)
+            when = from_iso(v) if v and v != "skipped" else None
+        if when is not None:
+            _replace(s, name, when, rnd)
+        elif name in due and rnd.occ is not None:
+            _cover(s.parts.setdefault(name, Part()), rnd.occ)
+
+
+def part_due(item: Item, s: State, part: dict) -> Occurrence | None:
+    """The season a seasonal task's part is next due in."""
+    p = s.parts.get(part["name"])
+    seasons = item.seasons_of(part)
+    if p and p.covered:
+        return first_scheduled(p.covered.next(), seasons)
+    return first_scheduled(season_of(item.start_date() or date.today()), seasons)
+
+
+def due_parts(item: Item, s: State, rnd: Round | None, open_round: bool = True) -> list[dict]:
+    """The consumables due in round `rnd` (`open_round`: the one open in `s`;
+    otherwise a later one, assuming the rounds before it are done on time)."""
+    if rnd is None or rnd.occ is None or not isinstance(item.schedule, Seasonal):
+        return list(item.consumables)
+    out = []
+    for c in item.consumables:
+        occ = part_due(item, s, c)
+        if occ is not None and occ <= rnd.occ and (open_round or rnd.occ.season in item.seasons_of(c)):
+            out.append(c)
+    return out
+
+
 @dataclass
 class Row:
     """One item's line on a report, plus what its sheet needs."""
@@ -172,6 +253,7 @@ class Row:
     past_rounds: list[PastRound] = field(default_factory=list)
     log_since: date | None = None           # P items: earlier log entries belong to past rounds
     pause: Pause | None = None              # set on the one report that shows the pause
+    parts: list[dict] | None = None         # consumables due in `round` (None: not worked out)
 
     @property
     def changed(self) -> bool:
@@ -209,7 +291,8 @@ def evaluate(item: Item, start: date, end: date, lead: int = 14) -> Row | None:
     if last and _in(last.closed, start, end):
         before = s.done[-2].closed if len(s.done) > 1 else None
         return row("Skipped" if last.skipped else "Completed", round=last.round,
-                   closed_on=last.closed, log_since=before)
+                   closed_on=last.closed, log_since=before,
+                   parts=due_parts(item, replace(s, parts=last.parts_before), last.round))
     since = last.closed if last else None
     if s.pause:
         return row(s.pause.label, round=s.round, log_since=since, pause=s.pause) \
@@ -232,7 +315,7 @@ def evaluate(item: Item, start: date, end: date, lead: int = 14) -> Row | None:
              or ("Reopened" if _in(s.reopened, start, end) and not overdue else None)
              or ("Resumed" if _in(s.resumed, start, end) and not overdue else None)
              or ("Overdue" if overdue else rnd.short_status(end)))
-    return row(label, overdue=overdue, round=rnd, log_since=since)
+    return row(label, overdue=overdue, round=rnd, log_since=since, parts=due_parts(item, s, rnd))
 
 
 def projected(item: Item, s: State, lead: int = 14) -> Iterator[Round]:
@@ -264,13 +347,14 @@ def season_checklist(store: Store, season: str, today: date) -> tuple[Occurrence
             continue
         s = replay(item, today, lead)
         last = s.done[-1].closed if s.done else None
-        for rnd in projected(item, s, lead):
+        for n, rnd in enumerate(projected(item, s, lead)):
             if rnd.occ is not None and rnd.occ > occ or rnd.due and rnd.due > occ.end:
                 break
             if rnd.occ == occ or (rnd.due and occ.start <= rnd.due):
                 due = rnd.due or occ.end
                 label = f"Due {due:%m/%d}" if rnd.due else f"By {due:%m/%d}"
-                rows.append(Row(item, label, round=rnd, past_rounds=s.done, log_since=last))
+                rows.append(Row(item, label, round=rnd, past_rounds=s.done, log_since=last,
+                                parts=due_parts(item, s, rnd, open_round=n == 0)))
     rows.sort(key=lambda r: (r.round.due or occ.end, r.round.due is None, r.item.sort_key))
     return occ, rows
 

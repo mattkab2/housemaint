@@ -11,7 +11,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Callable
 
-from .engine import build_summary, pause_at, replay
+from .engine import build_summary, due_parts, pause_at, replay
 from .model import Enclosure, Item, category_prefix, normalize_status
 from .render import render_pdf
 from .schedule import Schedule
@@ -87,9 +87,13 @@ def set_status(store: Store, item_id: str, status: str, when: date, by: str | No
 
 
 def record_event(store: Store, item_id: str, verb: str, when: date, log: str = "",
-                 until: date | None = None, by: str | None = None) -> Item:
+                 until: date | None = None, by: str | None = None,
+                 parts: dict[str, date | None] | None = None) -> Item:
     """complete, cancel, reopen, skip, defer, delay (needs `until`) or resume, plus a
-    log entry if `log` is given (for a P round it's also the round's result)."""
+    log entry if `log` is given (for a P round it's also the round's result).
+    Completing a round may say which consumables were replaced, `parts` mapping
+    each name to the day it was replaced or None for skipped; every part due in
+    the round must then be listed."""
     event = EVENT_VERBS[verb]
     data: dict[str, Any] = {}
     if event == "delayed":
@@ -108,6 +112,10 @@ def record_event(store: Store, item_id: str, verb: str, when: date, log: str = "
             raise ValueError(f"{item.id} isn't deferred or delayed")
         if event == "reopened" and not ((s := replay(item, when, lead)).closed or s.done):
             raise ValueError(f"{item.id} has nothing to reopen (it isn't completed, cancelled or skipped)")
+        if parts is not None:
+            if event != "completed":
+                raise ValueError("Only completing a round records which parts were replaced")
+            data["parts"] = _check_parts(item, parts, when, lead)
         if log.strip():
             item.add_log(when, log)
             if item.recurring and event in ("completed", "skipped"):
@@ -115,6 +123,41 @@ def record_event(store: Store, item_id: str, verb: str, when: date, log: str = "
         item.add_event(when, event, **data)
 
     return edit(store, item_id, f"{event} {when:%m/%d/%y}", mutate, by)[0]
+
+
+def _check_parts(item: Item, parts: dict[str, date | None], when: date, lead: int) -> dict[str, str]:
+    """The "parts" of a completion, checked: known names, no dates after it, and
+    every part due in the open round replaced or skipped."""
+    s = replay(item, when, lead)
+    if not item.recurring or s.round is None:
+        raise ValueError(f"{item.id} has no open round, so no parts to record")
+    names = {c["name"] for c in item.consumables}
+    if unknown := set(parts) - names:
+        raise ValueError(f"{item.id} has no consumable named " + ", ".join(sorted(unknown)))
+    if late := [n for n, d in parts.items() if d and d > when]:
+        raise ValueError("A part can't be replaced after the round is completed: " + ", ".join(late))
+    if missing := [c["name"] for c in due_parts(item, s, s.round) if c["name"] not in parts]:
+        raise ValueError("Record each part due this round as replaced or skipped: " + ", ".join(missing))
+    return {n: d.isoformat() if d else "skipped" for n, d in parts.items()}
+
+
+def record_replacement(store: Store, item_id: str, names: list[str], when: date, log: str = "",
+                       by: str | None = None) -> Item:
+    """Record consumables replaced between rounds (it doesn't close a round)."""
+
+    def mutate(item: Item) -> None:
+        """Check the names, then record them."""
+        known = [c["name"] for c in item.consumables]
+        if not item.recurring or not known:
+            raise ValueError(f"{item.id} has no consumables")
+        if not names or (unknown := set(names) - set(known)):
+            raise ValueError("Choose which consumables were replaced" if not names
+                             else f"{item.id} has no consumable named " + ", ".join(sorted(unknown)))
+        if log.strip():
+            item.add_log(when, log)
+        item.add_event(when, "replaced", parts=[n for n in known if n in names])
+
+    return edit(store, item_id, f"replaced {', '.join(names)} {when:%m/%d/%y}", mutate, by)[0]
 
 
 def reschedule(store: Store, item_id: str, schedule: Schedule, when: date,

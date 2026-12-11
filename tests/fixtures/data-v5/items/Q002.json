@@ -1,0 +1,74 @@
+{
+  "id": "Q002",
+  "title": "Heat Pump Water Heater",
+  "origin": "2026-05-26",
+  "schedule": null,
+  "comments": "Replace the old electric water heater with a heat pump unit. Two quotes, a utility rebate and a plumbing permit.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-05-29",
+      "entry": "Asked for quotes on a heat pump water heater"
+    },
+    {
+      "date": "2026-06-03",
+      "entry": "First quote received"
+    },
+    {
+      "date": "2026-06-04",
+      "entry": "Second quote received"
+    },
+    {
+      "date": "2026-06-29",
+      "entry": "Chose the second installer"
+    },
+    {
+      "date": "2026-07-06",
+      "entry": "Utility rebate application sent"
+    },
+    {
+      "date": "2026-07-09",
+      "entry": "Plumbing permit applied for"
+    },
+    {
+      "date": "2026-07-20",
+      "entry": "Permit approved"
+    },
+    {
+      "date": "2026-07-29",
+      "entry": "Installed"
+    },
+    {
+      "date": "2026-08-03",
+      "entry": "Rebate received"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-06-14",
+      "event": "imported",
+      "evolution": "Quoted",
+      "note": "Carried over from the 06/14/2026 LibreOffice summary"
+    },
+    {
+      "date": "2026-06-28",
+      "event": "imported",
+      "evolution": "Updated",
+      "note": "Carried over from the 06/28/2026 LibreOffice summary"
+    },
+    {
+      "date": "2026-07-12",
+      "event": "imported",
+      "evolution": "Permitted",
+      "note": "Carried over from the 07/12/2026 LibreOffice summary"
+    },
+    {
+      "date": "2026-08-03",
+      "event": "completed",
+      "note": "Date of the last log entry on the item's sheet in the old system"
+    }
+  ]
+}

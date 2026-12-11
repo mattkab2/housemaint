@@ -1,0 +1,14 @@
+{
+  "report_anchor": "2026-10-04",
+  "report_interval_days": 14,
+  "summary_rows": {
+    "R": 15,
+    "Q": 11,
+    "P": 13
+  },
+  "sheets": "all",
+  "sheet_past_rounds": 6,
+  "print_new_enclosures": true,
+  "git_commit": true,
+  "data_version": 5
+}

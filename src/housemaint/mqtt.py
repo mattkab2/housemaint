@@ -182,11 +182,12 @@ class Publisher:
         today = self.today()
         docs = ha.states(self.store, today)
         messages = []
-        for doc in docs:
+        entities = [e for doc in docs for e in ha.entity_docs(doc)]
+        for doc in entities:
             messages += ha.discovery(doc)
             messages.append((ha.state_topic(doc["key"]), json.dumps(doc)))
         messages.append((ha.SUMMARY, ha.summary(docs, today)))
-        keys = {d["key"] for d in docs}
+        keys = {d["key"] for d in entities}
         gone = self.known() - keys
         for key in gone:
             messages += ha.removal(key) + [(ha.state_topic(key), "")]

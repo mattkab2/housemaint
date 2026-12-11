@@ -12,7 +12,8 @@ One item is stored as one JSON file, e.g. items/Q003.json:
       "procedure": "standing steps, one per line (printed with tick boxes)",
       "reference": "standing notes: part numbers, sizes, contractor contacts",
       "enclosures": [{"title": "...", "file": "Q003/receipt.pdf", "added": "2026-07-16"}],
-      "consumables": [{"name": "Furnace filter", "part": "16x25x1 MERV 8"}],   # P items, optional
+      "consumables": [{"name": "Furnace filter", "part": "16x25x1 MERV 8",
+                       "seasons": ["fall"]}],  # P items, optional; seasons optional
       "related": ["P-EXTR01"],                # linked items, optional (both link each other)
       "log": [{"date": "2026-06-07", "entry": "Planned a circuit to the garden shed"}],
       "history": [{"date": "2026-10-04", "event": "completed"}]
@@ -20,8 +21,10 @@ One item is stored as one JSON file, e.g. items/Q003.json:
 
 `comments` and `next_steps` describe the current period; `procedure` and
 `reference` stay the same from period to period. `consumables` lists what an
-ongoing task replaces each time it's done (filters, water panels); those tasks
-are reported to Home Assistant (see ha.py). `related` lists the items this one
+ongoing task replaces (filters, water panels); those tasks are reported to
+Home Assistant (see ha.py). A seasonal task's part may list its own seasons,
+among the task's: it is due only in those rounds (a yearly water panel in a
+spring-and-fall filter task). Without them it's due every round. `related` lists the items this one
 is linked to; a link is always recorded on both items (see actions.link).
 `log` is the human-written log printed on the sheet. `history` holds the
 machine events (completed, renamed, status, ...) that, together with the log,
@@ -36,8 +39,9 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
+from . import seasons as S
 from .dates import from_iso, short, to_iso
-from .schedule import Schedule
+from .schedule import Schedule, Seasonal
 
 # R and Q items: the letter and a number (R001). Ongoing (P) items: "P-", a
 # four-letter type and a number within that type (P-HVAC01), so tasks of one
@@ -94,7 +98,12 @@ CYCLE_STATUSES = {"scheduling": "Scheduling", "in_progress": "In Progress"}
 #   created     the item was added to the tracker after its origin date; it is
 #               listed (as "Created") from this date rather than from its origin
 #   completed   item done (R/Q: closes it; P: closes the current round);
-#               optional {"result": "one-line outcome"} for the past-rounds table
+#               optional {"result": "one-line outcome"} for the past-rounds table;
+#               P items with consumables, optional {"parts": {name: "YYYY-MM-DD"
+#               or "skipped"}}: which parts were replaced (and when) or skipped.
+#               Without it, every part due in the round counts as replaced that day
+#   replaced    P only: parts replaced between rounds; {"parts": [names]}.
+#               Doesn't affect the report
 #   cancelled   item withdrawn without being done
 #   reopened    undoes the most recent completed/cancelled (P: or skipped)
 #   renamed     title changed; {"from": old title}
@@ -117,7 +126,7 @@ CYCLE_STATUSES = {"scheduling": "Scheduling", "in_progress": "In Progress"}
 # Any event may also carry {"by": name} for who made the change.
 EVENTS = {"created", "completed", "cancelled", "reopened", "renamed", "status", "updated", "imported",
           "skipped", "deferred", "delayed", "resumed", "corrected", "rescheduled", "renumbered",
-          "linked", "unlinked"}
+          "linked", "unlinked", "replaced"}
 
 # Fields a correction may set on a history event.
 EDITABLE_FIELDS = {"result", "until", "status", "evolution", "note"}
@@ -224,6 +233,8 @@ class Item:
             raise ValueError(f"{self.id}: title is empty")
         if self.recurring != (self.schedule is not None):
             raise ValueError(f"{self.id}: ongoing (P) items need a schedule, and only they have one")
+        if self.schedule:
+            self._check_part_seasons(self.schedule)
 
     # -- identity ---------------------------------------------------------
     @property
@@ -303,6 +314,7 @@ class Item:
         if not self.recurring:
             raise ValueError(f"{self.id} is not an ongoing (P) item, so it has no schedule")
         old, new = self.schedule.to_dict(), schedule.to_dict()
+        self._check_part_seasons(schedule)
         if old != new:
             self.add_event(when, "rescheduled", **{"from": old, "to": new})
             self.schedule = schedule
@@ -330,14 +342,49 @@ class Item:
         they changed."""
         if not self.recurring and text.strip():
             raise ValueError(f"{self.id} is not an ongoing (P) item; only those replace consumables")
-        new = []
+        new, old = [], self.consumables
         for line in text.splitlines():
+            line, _, seasons = line.partition("@")
             name, _, part = line.partition(":")
             if name.strip():
-                new.append({"name": name.strip(), "part": part.strip()})
-        if new != self.consumables:
-            self.consumables = new
+                c: dict[str, Any] = {"name": name.strip(), "part": part.strip()}
+                if seasons.strip():
+                    c["seasons"] = [S.normalize(x) for x in re.split(r"[,/]", seasons) if x.strip()]
+                new.append(c)
+        names = [c["name"] for c in new]
+        if len(set(names)) != len(names):
+            raise ValueError("Give each consumable a different name")
+        self.consumables = new
+        try:
+            self._check_part_seasons(self.schedule)
+        except ValueError:
+            self.consumables = old
+            raise
+        if new != old:
             self.add_event(when, "updated", field="consumables")
+
+    def _check_part_seasons(self, schedule: Schedule | None) -> None:
+        """Parts with their own seasons need a seasonal schedule that has them all,
+        so `part_seasons` implies a Seasonal schedule."""
+        own = {s for c in self.consumables for s in c.get("seasons", [])}
+        if not own:
+            return
+        seasons = schedule.seasons if isinstance(schedule, Seasonal) else None
+        if seasons is None:
+            raise ValueError("Only a seasonal task's consumables can have their own seasons "
+                             "(remove the \"@ seasons\" first)")
+        if missing := own - set(seasons):
+            raise ValueError("A consumable's seasons must be among the task's; it isn't done in "
+                             + ", ".join(S.NAMES[s] for s in S.ORDER if s in missing))
+
+    @property
+    def part_seasons(self) -> bool:
+        """True if any consumable has its own seasons."""
+        return any(c.get("seasons") for c in self.consumables)
+
+    def seasons_of(self, part: dict) -> list[str]:
+        """The seasons a part is due in (a seasonal task's own, unless it has some)."""
+        return part.get("seasons") or (self.schedule.seasons if isinstance(self.schedule, Seasonal) else [])
 
     def link(self, other_id: str, when: date, by: str | None = None) -> None:
         """Add a link to item `other_id` (only this side; see actions.link)."""
@@ -358,7 +405,9 @@ class Item:
     @property
     def consumables_text(self) -> str:
         """The consumables as set_consumables reads them."""
-        return "\n".join(c["name"] + (f": {c['part']}" if c.get("part") else "") for c in self.consumables)
+        return "\n".join(c["name"] + (f": {c['part']}" if c.get("part") else "")
+                         + (" @ " + ", ".join(S.NAMES[s] for s in c["seasons"]) if c.get("seasons") else "")
+                         for c in self.consumables)
 
     # -- corrections --------------------------------------------------------
     # Entries are numbered from 1 in date order, as `maint show` lists them.
@@ -464,7 +513,9 @@ class Item:
             schedule=Schedule.from_dict(d.get("schedule")),
             **{name: d.get(name, "") for name in TEXT_FIELDS},
             enclosures=[Enclosure.from_dict(e) for e in d.get("enclosures", [])],
-            consumables=[{"name": c["name"], "part": c.get("part", "")} for c in d.get("consumables", [])],
+            consumables=[{"name": c["name"], "part": c.get("part", ""),
+                          **({"seasons": list(c["seasons"])} if c.get("seasons") else {})}
+                         for c in d.get("consumables", [])],
             related=list(d.get("related", [])),
             log=[LogEntry.from_dict(e) for e in d.get("log", [])],
             history=[Event.from_dict(e) for e in d.get("history", [])],

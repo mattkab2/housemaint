@@ -222,7 +222,7 @@ Item & Title & Evolution & << t.last_column >>\\
 \end{list}
 <% endif %>
 <% if s.consumables %>
-\sheetheading{Consumables (replaced each time):}
+\sheetheading{Consumables (<< s.consumables_heading >>):}
 <% for c in s.consumables %>
 \hspace{0.25in}<< c >>\par
 <% endfor %>

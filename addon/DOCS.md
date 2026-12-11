@@ -87,6 +87,26 @@ An ongoing task can list the consumables it replaces each time it's done
 `Furnace filter: 16x25x1 MERV 8`). The list prints on the task's sheet, and the
 task is reported to Home Assistant over MQTT.
 
+**Parts on their own seasons.** In a seasonal task, a consumable can be due
+in only some of the task's seasons: add them after `@`. A spring-and-fall
+filter task with a yearly water panel and a summer-only filter:
+
+```
+Main filter: 20x25x4 @ Spring, Fall
+Water panel: Aprilaire #12 @ Fall
+AUX filter: 16x20x1 @ Spring
+```
+
+Each round then lists only the parts due that season, on its sheet and in
+the item panel. **Complete** shows a row per part: the parts due are set to
+"Replaced" (on the completion date, or the date you give), and a due part
+can be "Skipped this round" instead (it then waits for its next season). A
+part that isn't due can be marked replaced early. Every due part must be
+replaced or skipped before the round completes. **More → Record a
+replacement** notes a part changed between rounds (a filter that clogged
+early); it doesn't complete the round. Each part is also reported to Home
+Assistant on its own (below). A part never replaced counts as due.
+
 **Setup, once:** install the **Mosquitto broker** app from the app store,
 start it, and accept the MQTT integration Home Assistant then offers. Within a
 minute this add-on's log shows "MQTT: connected". Until there's a broker, the
@@ -124,6 +144,16 @@ still done in the add-on.
 `next_due`, `days_remaining` and `percent_remaining` are null for a deferred
 task (`"paused": true`) or an as-needed one with nothing under way. A cancelled
 task, or one whose consumables are removed, disappears (its entities are deleted).
+
+A task whose parts have their own seasons also gets the same four entities
+per part, on the task's device, named after the part: for "Main filter" on
+P-HVAC02, `sensor.housemaint_p_hvac02_main_filter_remaining`, `_next_due`,
+`_last_replaced` and `binary_sensor.housemaint_p_hvac02_main_filter_due`. The
+part's state is on `housemaint/consumable/<key>_<part>/state`, and the task's
+document lists them all under `"parts"` (with `name`, `part`, `seasons` and
+the same timing fields as the task). The task's own Remaining is then its
+lowest part's, and it is Due while any part is. Renaming a part replaces its
+entities.
 `housemaint/status` is `online` while the add-on runs.
 
 ## Options
@@ -205,7 +235,7 @@ export/status.json         each item's current status (the easy way in, below)
 ```
 
 **Check `data_version` first.** `config.json` carries `data_version`
-(currently 4). A reader should refuse a folder whose `data_version` is newer
+(currently 5). A reader should refuse a folder whose `data_version` is newer
 than the one it was written for: the format may have changed in a way it
 can't see. Older versions are upgraded by the add-on when it starts, so the
 copy is always at the add-on's version.
@@ -216,7 +246,7 @@ rules. It has nothing that changes from day to day, such as days remaining, so
 work those out from `next_due`.
 
 ```json
-{"export_version": 1, "data_version": 4,
+{"export_version": 1, "data_version": 5,
  "items": [{"id": "P-HVAC02", "former_ids": ["P002"], "category": "P",
             "type": "HVAC", "title": "Replace Furnace Filter", "origin": "2026-03-01",
             "status": "open", "status_since": null, "delayed_until": null,
@@ -235,6 +265,10 @@ work those out from `next_due`.
   task and while deferred. A `next_due` in the past means overdue.
 - `last_done`: the last completion (for a P task, of a round; skipped rounds
   don't count).
+- `parts`: only for a seasonal task whose consumables have their own seasons,
+  one entry per consumable: `name`, `part`, `seasons`, `last_replaced` and
+  `next_due` (the last day of the season it's next due in; null while
+  deferred).
 - `export_version` goes up only if a field changes meaning or is removed;
   new fields may appear at any time.
 

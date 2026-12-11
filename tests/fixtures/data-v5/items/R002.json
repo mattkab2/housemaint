@@ -1,0 +1,33 @@
+{
+  "id": "R002",
+  "title": "Patch Foundation Crack",
+  "origin": "2026-04-17",
+  "schedule": null,
+  "comments": "A hairline crack runs about two feet up the north foundation wall. It is dry and hasn't grown since it was marked, so a surface repair is enough.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-04-17",
+      "entry": "Hairline crack found in the north foundation wall"
+    },
+    {
+      "date": "2026-10-04",
+      "entry": "Crack cleaned out and filled with epoxy"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-05-29",
+      "event": "created",
+      "note": "First listed on the 05/29/2026 summary"
+    },
+    {
+      "date": "2026-10-04",
+      "event": "completed",
+      "note": "Completed between the 09/06 and 10/04/2026 summaries; exact date not recorded in the old system"
+    }
+  ]
+}

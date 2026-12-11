@@ -55,7 +55,7 @@ def _item_problems(store: Store, item: Item, soon: date) -> list[Problem]:
             err("status events only apply to ongoing (P) items")
         elif e.event == "status" and e.data.get("status") not in CYCLE_STATUSES:
             err(f"unknown status {e.data.get('status')!r} on {e.date}")
-        elif e.event in ("skipped", "rescheduled") and not item.recurring:
+        elif e.event in ("skipped", "rescheduled", "replaced") and not item.recurring:
             err(f"{e.event} event on {e.date}: only ongoing (P) items have rounds and schedules")
         elif e.event == "rescheduled":
             try:

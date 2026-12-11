@@ -70,9 +70,9 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
 - `linked`/`unlinked` and `corrected` events never affect the report.
 - **As-needed** tasks open a round on a status event or a completion; their
   deadline is `NEVER` (date.max), label "Needed".
-- **Data format** is versioned (currently 4: 1 imported, 2 typed P IDs,
-  3 consumables, 4 links). Any new stored field means: raise `DATA_VERSION`,
-  add a migration (a no-op lambda is fine for an optional field, so older
+- **Data format** is versioned (currently 5: 1 imported, 2 typed P IDs,
+  3 consumables, 4 links, 5 part seasons). Any new stored field means: raise
+  `DATA_VERSION`, add a migration (a no-op lambda is fine for an optional field, so older
   code refuses the data instead of silently dropping the field), freeze a
   fixture `tests/fixtures/data-vN` by copying the newest fixture and letting
   the program upgrade it. Migrations snapshot to `.snapshots/` first and newer

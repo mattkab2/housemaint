@@ -13,9 +13,9 @@
         <button class="iconbtn" style="width:24px;height:24px;vertical-align:middle" data-correct="origin" data-date="{{ it.origin.isoformat() if it.origin }}" aria-label="Change origin date"><svg class="i" style="width:15px;height:15px"><use href="#i-edit"/></svg></button></dd>
       {% if it.recurring %}
       <dt>Type</dt><dd>{{ types.get(it.type_code, it.type_code) }}</dd>
-      {% if it.consumables %}<dt>Consumables</dt><dd>{% for c in it.consumables %}{{ c.name }}{% if c.part %} <span class="muted">({{ c.part }})</span>{% endif %}{{ '' if loop.last else ', ' }}{% endfor %}</dd>{% endif %}
+      {% if it.consumables %}<dt>Consumables</dt><dd>{% for c in it.consumables %}{{ c.name }}{% if c.part %} <span class="muted">({{ c.part }})</span>{% endif %}{% if c.seasons %} <span class="faint">{{ c.seasons|map('capitalize')|join(', ') }}</span>{% endif %}{{ '' if loop.last else ', ' }}{% endfor %}</dd>{% endif %}
       <dt>Repeats</dt><dd>{{ it.schedule.describe() }} <a href="{{ url_for('schedules', edit=it.id) }}" style="margin-left:6px">Change</a></dd>
-      {% if s.round and not s.closed %}<dt>This round</dt><dd>{{ s.round.label }}{% if s.status %}, {{ STATUSES[s.status]|lower }}{% endif %}</dd>
+      {% if s.round and not s.closed %}<dt>This round</dt><dd>{{ s.round.label }}{% if s.status %}, {{ STATUSES[s.status]|lower }}{% endif %}{% if panel.due_parts %}: {{ panel.due_parts|map(attribute='name')|join(', ') }}{% endif %}</dd>
       {% elif idle %}<dt>This round</dt><dd><span class="muted">None open until it's needed</span></dd>{% endif %}
       {% if s.done %}<dt>Last done</dt><dd>{{ s.done[-1].closed|long }}{% if s.done[-1].skipped %} (skipped){% endif %}</dd>{% endif %}
       {% endif %}
@@ -61,6 +61,7 @@
           </form>
           {% endif %}
           {% if it.recurring and s.done and not s.closed %}<button class="btn text small" data-event="reopen">Reopen last round</button>{% endif %}
+          {% if it.recurring and it.consumables and not s.closed %}<button class="btn text small" data-open="#replace-dialog">Record a replacement</button>{% endif %}
           {% if not s.closed %}<button class="btn text small danger" data-event="cancel">Cancel item</button>{% endif %}
           <button class="btn text small" data-open="#link-dialog">Link to another item</button>
           <button class="btn text small" data-open="#rename-dialog">Rename</button>
@@ -156,10 +157,42 @@
       <label class="field">Date<input type="date" name="date" value="{{ today.isoformat() }}" required></label>
       <label class="field" data-verb-only="delay">Back on<input type="date" name="until"></label>
     </div>
+    {% if panel.parts and s.round %}
+    <div data-verb-only="complete" style="display:grid;gap:8px">
+      {% for c in panel.parts %}
+      <div class="row">
+        <input type="hidden" name="part" value="{{ c.name }}">
+        <label class="field">{{ c.name }}{% if c.part %} ({{ c.part }}){% endif %}
+          <select name="part_action">
+            <option value="replaced"{% if c.due %} selected{% endif %}>Replaced</option>
+            {% if c.due %}<option value="skipped">Skipped this round</option>
+            {% else %}<option value="" selected>Not replaced (not due)</option>{% endif %}
+          </select></label>
+        <label class="field">On <span class="faint">(blank: the date above)</span><input type="date" name="part_date"></label>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
     <label class="field"><span data-note-label>Note for the log (optional)</span><textarea name="log" rows="3"></textarea></label>
     <div class="actions"><button type="button" class="btn text" data-close>Cancel</button><button class="btn filled" data-submit-label>Complete</button></div>
   </form>
 </dialog>
+
+{% if it.recurring and it.consumables %}
+<dialog id="replace-dialog" aria-labelledby="replace-title">
+  <h2 id="replace-title">Record a replacement</h2>
+  <form method="post" action="{{ url_for('replaced', item_id=it.id) }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    {% for c in it.consumables %}
+    <label><input type="checkbox" name="part" value="{{ c.name }}"> {{ c.name }}{% if c.part %} <span class="muted">({{ c.part }})</span>{% endif %}</label>
+    {% endfor %}
+    <label class="field">Date<input type="date" name="date" value="{{ today.isoformat() }}" required></label>
+    <label class="field">Note for the log (optional)<textarea name="log" rows="2"></textarea></label>
+    <p class="faint small" style="margin:0">For a part changed between rounds. It doesn't complete the round.</p>
+    <div class="actions"><button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Record</button></div>
+  </form>
+</dialog>
+{% endif %}
 
 <dialog id="correct-dialog" aria-labelledby="correct-title">
   <h2 id="correct-title">Edit</h2>

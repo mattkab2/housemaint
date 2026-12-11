@@ -27,7 +27,7 @@ from werkzeug.wrappers import Response
 
 from .. import __version__, actions
 from ..dates import long, parse_date, short
-from ..engine import build_summary, evaluate, pause_at, replay, upcoming, window
+from ..engine import build_summary, due_parts, evaluate, pause_at, replay, upcoming, window
 from ..migrate import DATA_VERSION, migrate
 from ..model import CATEGORIES, CYCLE_STATUSES, TEXT_FIELDS, Item
 from ..render import PRINTABLE, LatexError, build_checklist, compile_pdf, render_pdf
@@ -235,9 +235,19 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
         verb = f.get("verb", "")
         if verb not in actions.EVENT_VERBS:
             abort(400)
-        actions.record_event(store, item_id, verb, _form_date(f, "date") or g.today, f.get("log", ""),
-                             _form_date(f, "until"), by=g.user)
+        when = _form_date(f, "date") or g.today
+        actions.record_event(store, item_id, verb, when, f.get("log", ""), _form_date(f, "until"), by=g.user,
+                             parts=_parts_from(f, when) if verb == "complete" and "part" in f else None)
         flash(f"{item_id.upper()}: {actions.EVENT_VERBS[verb]}")
+        return redirect(_back(item=item_id))
+
+    @app.post("/item/<item_id>/replaced")
+    def replaced(item_id: str) -> Response:
+        """Record consumables replaced between rounds."""
+        f = request.form
+        actions.record_replacement(store, item_id, f.getlist("part"), _form_date(f, "date") or g.today,
+                                   f.get("log", ""), by=g.user)
+        flash(f"{item_id.upper()}: replacement recorded")
         return redirect(_back(item=item_id))
 
     @app.post("/item/<item_id>/status")
@@ -379,6 +389,19 @@ def _form_date(form, name: str) -> date | None:
     return parse_date(form[name]) if form.get(name, "").strip() else None
 
 
+def _parts_from(form, when: date) -> dict[str, date | None]:
+    """The Complete dialog's consumable rows: name -> day replaced, or None if
+    skipped (rows left "Not replaced" are left out)."""
+    out: dict[str, date | None] = {}
+    rows = zip(form.getlist("part"), form.getlist("part_action"), form.getlist("part_date"))
+    for name, action, day in rows:
+        if action == "replaced":
+            out[name] = parse_date(day) if day else when
+        elif action == "skipped":
+            out[name] = None
+    return out
+
+
 def _schedule_from(form) -> Schedule:
     """A schedule from the repeat fields shared by the New item and Schedules dialogs."""
     kind = form.get("kind", "seasonal")
@@ -413,8 +436,11 @@ def _panel(store: Store) -> dict[str, Any]:
     lead = store.lead
     s = replay(item, g.today, lead)
     start, end = window(store, store.next_report_date(g.today))
+    due = {c["name"] for c in due_parts(item, s, s.round)} if item.part_seasons and s.round else set()
     return {"new": request.args.get("new"), "panel": {
         "item": item, "s": s, "pause": pause_at(item, g.today, lead),
+        "due_parts": [c for c in item.consumables if c["name"] in due],
+        "parts": [{**c, "due": c["name"] in due} for c in item.consumables] if item.part_seasons else [],
         "row": evaluate(item, start, end, lead),
         "next": upcoming(item, g.today, lead) if item.recurring else [],
         "log": list(enumerate(item.sorted_log(), 1))[::-1],
@@ -441,7 +467,15 @@ def describe_event(e) -> str:
     """One line for a history event in the item's History tab."""
     d = e.data
     if e.event in ("completed", "skipped"):
-        return e.event.capitalize() + (f": {d['result']}" if d.get("result") else "")
+        parts = d.get("parts") or {}
+        done = [f"{n} {short(parse_date(v))}" for n, v in parts.items() if v != "skipped"]
+        skipped = [n for n, v in parts.items() if v == "skipped"]
+        detail = "; ".join((["replaced " + ", ".join(done)] if done else [])
+                           + (["skipped " + ", ".join(skipped)] if skipped else []))
+        return (e.event.capitalize() + (f": {d['result']}" if d.get("result") else "")
+                + (f" ({detail})" if detail else ""))
+    if e.event == "replaced":
+        return "Replaced " + ", ".join(d.get("parts", []))
     if e.event == "status":
         return f"Status: {CYCLE_STATUSES.get(d.get('status'), d.get('status'))}"
     if e.event == "delayed":

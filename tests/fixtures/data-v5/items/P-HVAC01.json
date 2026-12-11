@@ -1,0 +1,32 @@
+{
+  "id": "P-HVAC01",
+  "title": "Furnace Tune-Up",
+  "origin": null,
+  "schedule": {
+    "type": "seasonal",
+    "seasons": [
+      "fall",
+      "spring"
+    ]
+  },
+  "comments": "",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [],
+  "history": [
+    {
+      "date": "2026-10-04",
+      "event": "status",
+      "status": "scheduling",
+      "note": "Carried over from the 10/04/2026 LibreOffice summary"
+    },
+    {
+      "date": "2026-10-10",
+      "event": "renumbered",
+      "from": "P002",
+      "note": "IDs now include the task's type"
+    }
+  ]
+}

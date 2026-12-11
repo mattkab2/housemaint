@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.4.0
+
+- **Consumables on their own seasons**: in a seasonal task, a consumable can
+  be due in only some of its seasons (`Water panel: Aprilaire #12 @ Fall` in
+  a spring-and-fall filter task). Each round lists only the parts due then.
+- **Complete** shows a row per part: replaced (with its own date), skipped
+  this round, or replaced early when it isn't due. Every due part must be
+  replaced or skipped. **More → Record a replacement** notes a part changed
+  between rounds. The command line has `maint complete --part NAME=DATE` and
+  `maint replaced`.
+- Home Assistant gets Remaining, Next due, Last replaced and Due entities for
+  each such part, on the task's device; the task's own entities stay, with
+  Remaining now its lowest part's. `export/status.json` lists the parts too.
+- Data format 5. The upgrade changes nothing in the data folder (it's copied
+  to `.snapshots/` first, as always); after it, older versions refuse to run
+  on it, so restore the backup taken before updating if you roll back.
+  Tasks without part seasons work and print exactly as before.
+
 ## 1.3.0
 
 - **Installed from GitHub**: this repository is now a Home Assistant add-on

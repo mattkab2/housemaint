@@ -52,7 +52,7 @@
     <label class="field" style="max-width:220px">Takes effect on<input type="date" name="effective" value="{{ today.isoformat() }}" required></label>
     <label class="field">Procedure <span class="faint">(one step per line; printed with tick boxes)</span><textarea name="procedure" rows="4">{{ editing.procedure }}</textarea></label>
     <label class="field">Reference <span class="faint">(part numbers, sizes, contacts)</span><textarea name="reference" rows="3">{{ editing.reference }}</textarea></label>
-    <label class="field">Consumables <span class="faint">(replaced each time it's done; one per line, e.g. "Furnace filter: 16x25x1 MERV 8". Tasks with consumables are reported to Home Assistant.)</span><textarea name="consumables" rows="2" placeholder="Furnace filter: 16x25x1 MERV 8">{{ editing.consumables_text }}</textarea></label>
+    <label class="field">Consumables <span class="faint">(one per line, e.g. "Furnace filter: 16x25x1 MERV 8"; replaced every round, or only in some seasons with "@", e.g. "Water panel: #12 @ Fall". Tasks with consumables are reported to Home Assistant.)</span><textarea name="consumables" rows="2" placeholder="Furnace filter: 16x25x1 MERV 8">{{ editing.consumables_text }}</textarea></label>
     <div class="actions"><a class="btn text" href="{{ url_for('schedules') }}">Cancel</a><button class="btn filled">Save changes</button></div>
   </form>
 </dialog>

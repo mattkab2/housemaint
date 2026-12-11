@@ -1,0 +1,34 @@
+{
+  "id": "R009",
+  "title": "Downspout Extensions",
+  "origin": "2026-04-17",
+  "schedule": null,
+  "comments": "The back downspouts empty right against the foundation. Extensions should carry the water at least four feet out.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-04-17",
+      "entry": "Downspouts empty against the foundation"
+    },
+    {
+      "date": "2026-06-14",
+      "entry": "Extensions bought for the two back corners"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-06-14",
+      "event": "created",
+      "note": "First listed on the 06/14/2026 summary"
+    },
+    {
+      "date": "2026-10-04",
+      "event": "imported",
+      "evolution": "Updated",
+      "note": "Carried over from the 10/04/2026 LibreOffice summary"
+    }
+  ]
+}

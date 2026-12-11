@@ -171,7 +171,8 @@ def _sheet(row: Row, store: Store, cfg: dict, window: tuple[date, date],
         "procedure": _procedure_steps(item.procedure),
         "reference": rich(item.reference),
         "consumables": [tex(c["name"]) + (f" \\textendash\\ {tex(c['part'])}" if c.get("part") else "")
-                        for c in item.consumables],
+                        for c in (row.parts if item.part_seasons and row.parts is not None else item.consumables)],
+        "consumables_heading": "this round" if item.part_seasons else "replaced each time",
         "enclosures": enclosures,
         "attachments": [{"name": a.name, "kind": a.kind} for a in attachments],
     }, attachments

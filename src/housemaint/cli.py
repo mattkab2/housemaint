@@ -220,11 +220,27 @@ def cmd_event(store: Store, a) -> int:
     """complete, cancel, reopen, skip, defer, delay or resume."""
     when = _date(a.date)
     until = parse_date(a.until) if a.command == "delay" else None
-    item = actions.record_event(store, a.id, a.command, when, a.log or "", until, by=BY)
+    parts = None
+    if getattr(a, "part", None):
+        parts = {}
+        for spec in a.part:
+            name, _, day = spec.rpartition("=")
+            if not name.strip():
+                raise ValueError(f"--part needs NAME=DATE or NAME=skipped, got {spec!r}")
+            parts[name.strip()] = None if day.strip().lower() == "skipped" else parse_date(day)
+    item = actions.record_event(store, a.id, a.command, when, a.log or "", until, by=BY, parts=parts)
     detail = f" until {long(until)}" if until else ""
     if a.command == "defer":
         detail = f"; off the report until `maint resume {item.id}`"
     print(f"{item.id}: {EVENT_VERBS[a.command]} {short(when)}{detail}")
+    return 0
+
+
+def cmd_replaced(store: Store, a) -> int:
+    """Record consumables replaced between rounds."""
+    when = _date(a.date)
+    item = actions.record_replacement(store, a.id, a.parts, when, a.log or "", by=BY)
+    print(f"{item.id}: replaced {', '.join(a.parts)} {short(when)}")
     return 0
 
 
@@ -389,7 +405,8 @@ def build_parser() -> argparse.ArgumentParser:
         ("--type", {"help": "P items: the type, e.g. HVAC (see config.json's ongoing_types)"}),
         schedule=True)
     add("consumables", cmd_consumables, "set what a P item replaces each time (reported to Home Assistant)",
-        "id", ("lines", {"nargs": "*", "help": 'e.g. "Furnace filter: 16x25x1 MERV 8"; none clears them'}), when)
+        "id", ("lines", {"nargs": "*", "help": 'e.g. "Furnace filter: 16x25x1 MERV 8", or "Water panel: #12 @ Fall" '
+                                               "for a part due only in some seasons; none clears them"}), when)
     add("retype", cmd_retype, "move a P item to another type; it gets a new ID",
         "id", ("type", {"help": "e.g. PLMB"}), when)
     add("link", cmd_link, "link two related items (each lists the other)",
@@ -405,7 +422,13 @@ def build_parser() -> argparse.ArgumentParser:
         "id", ("status", {"help": "scheduling or in-progress"}), when)
     for name, help_ in EVENT_HELP.items():
         until = [("--until", {"required": True, "help": "date it comes back"})] if name == "delay" else []
-        add(name, cmd_event, help_, "id", *until, when, log)
+        part = [("--part", {"action": "append", "metavar": "NAME=DATE",
+                            "help": "a consumable replaced on DATE (or NAME=skipped); repeat for each "
+                                    "(default: every part due this round, replaced today)"})] \
+            if name == "complete" else []
+        add(name, cmd_event, help_, "id", *until, *part, when, log)
+    add("replaced", cmd_replaced, "record consumables replaced between rounds (doesn't complete the round)",
+        "id", ("parts", {"nargs": "+", "help": "consumable names"}), when, log)
     add("correct", cmd_correct, "fix or delete a log entry, history event, origin or enclosure",
         "id", ("what", {"choices": ["log", "event", "origin", "enclosure"]}),
         ("n", {"nargs": "?", "type": int, "help": "entry number, as shown by `maint show`"}),
