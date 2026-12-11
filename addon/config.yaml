@@ -1,9 +1,10 @@
-# Home Assistant add-on definition. `tools/build_addon.py` copies this folder,
-# with the program, into dist/housemaint/: copy that to the Pi's /addons share.
+# Home Assistant add-on definition. The Supervisor builds addon/Dockerfile on the
+# device; 'version' is also the git tag (v<version>) the image is built from.
 name: House Maintenance
-version: "1.2.0"  # must match the program's version (a test checks)
+version: "1.3.0"  # must match the program's version (a test checks)
 slug: housemaint
 description: Corrective, proactive and ongoing house maintenance, with a biweekly printed report
+url: https://github.com/mattkab2/housemaint
 arch:
   - aarch64
   - amd64
@@ -16,12 +17,12 @@ homeassistant_api: true  # to read Home Assistant's time zone
 services:
   - mqtt:want  # the Mosquitto app, if installed: consumable status goes to Home Assistant
 map:
-  - type: addon_config  # the data folder: /config here, /addon_configs/local_housemaint over Samba
+  - type: addon_config  # the data folder: /config here, /addon_configs/<prefix>_housemaint over Samba
     read_only: false
 backup: hot
 watchdog: "http://[HOST]:[PORT:8099]/healthz"
 options:
-  qr_link: "http://homeassistant.local/hassio/ingress/local_housemaint/item/{id}"
+  qr_link: "http://homeassistant.local/hassio/ingress/{slug}/item/{id}"  # {slug}: filled in at start
   sheets: changed
   enclosures: new
   git_history: true

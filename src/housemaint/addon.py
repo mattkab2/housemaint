@@ -3,11 +3,13 @@
 On every start:
   1. read the add-on's options (/data/options.json, set on its Configuration tab);
   2. take Home Assistant's time zone, so "today" is the household's day;
-  3. prepare the data folder (/config, which is /addon_configs/local_housemaint
+  3. prepare the data folder (/config, which is /addon_configs/<prefix>_housemaint
      over Samba): create it if needed, version it with git, and commit anything
      that changed while the add-on was stopped (files copied in, hand edits);
   4. copy the report options (QR link, which sheets and enclosures to print) into
-     config.json, so a report printed from a PC comes out the same;
+     config.json, so a report printed from a PC comes out the same; `{slug}` in
+     the QR link becomes this add-on's slug, which Home Assistant derives from
+     the repository it was installed from;
   5. start the web page on the ingress port, answering only Home Assistant's
      ingress proxy (create_app also upgrades the data after an update), and log
      what `maint check --compile` finds, so a broken TeX install shows up at once;
@@ -112,6 +114,28 @@ def ha_timezone() -> str | None:
         return None
 
 
+def own_slug() -> str | None:
+    """This add-on's full slug (e.g. 1a2b3c4d_housemaint), or None, logging why."""
+    try:
+        reply = supervisor("/addons/self/info")
+    except SupervisorError as exc:
+        log(f"couldn't read this add-on's slug: {exc}")
+        return None
+    return reply.get("data", reply).get("slug") or None
+
+
+def qr_link(option: str, slug: Callable[[], str | None] = own_slug) -> str:
+    """The QR link option with `{slug}` filled in; empty (sheets print without
+    QR codes) if the slug can't be found, rather than a link that goes nowhere."""
+    if "{slug}" not in option:
+        return option
+    found = slug()
+    if not found:
+        log("QR link: this add-on's slug is unknown, so sheets print without QR codes")
+        return ""
+    return option.replace("{slug}", found)
+
+
 def mqtt_broker() -> tuple[dict | None, str]:
     """(the MQTT broker's host, port and login, "") from the Supervisor,
     or (None, why not)."""
@@ -198,7 +222,7 @@ def use_timezone(tz: str | None) -> None:
     log(f"time zone {os.environ.get('TZ', 'UTC')}; today is {date.today():%m/%d/%Y}")
 
 
-def prepare(store: Store, options: dict) -> None:
+def prepare(store: Store, options: dict, slug: Callable[[], str | None] = own_slug) -> None:
     """Create and version the data folder, commit outside changes, apply the report options."""
     with store.lock():
         store.init(git=bool(options.get("git_history", True)))
@@ -206,6 +230,8 @@ def prepare(store: Store, options: dict) -> None:
         log(f"data folder {store.root}" + (", versioned with git" if store.is_git_repo() else ""))
         for key, (label, default) in REPORT_OPTIONS.items():
             value = options.get(key) or default
+            if key == "qr_link":
+                value = qr_link(value, slug)
             if store.config().get(key) != value:
                 store.set_config(key, value)
                 store.commit(f"{key} set from the add-on options")
@@ -243,7 +269,7 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         store = Store(tmp)
         store.init()
-        store.set_config("qr_link", "http://homeassistant.local/hassio/ingress/local_housemaint/item/{id}")
+        store.set_config("qr_link", "http://homeassistant.local/hassio/ingress/0123abcd_housemaint/item/{id}")
         d = store.next_report_date(date.today())
         item = Item("R001", "Self-test & 2nd item: 50% ~ #1", origin=d)
         item.add_log(d, "Log entry")

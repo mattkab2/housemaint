@@ -133,6 +133,37 @@ class QrTests(unittest.TestCase):
                          r"http://ha.local/hassio/ingress/local\_housemaint/item/R005?a=1\&b=2\%")
         self.assertEqual(_qr_text("", "R005"), "")
 
+    def test_slug_filled_in_from_home_assistant(self):
+        link = "http://ha.local/hassio/ingress/{slug}/item/{id}"
+        self.assertEqual(addon.qr_link(link, lambda: "0123abcd_housemaint"),
+                         "http://ha.local/hassio/ingress/0123abcd_housemaint/item/{id}")
+        with mock.patch.object(addon, "log"):
+            self.assertEqual(addon.qr_link(link, lambda: None), "")        # no codes, not a dead link
+        self.assertEqual(addon.qr_link("http://ha.local/item/{id}", lambda: self.fail("asked")),
+                         "http://ha.local/item/{id}")                   # no {slug}: not looked up
+
+    def test_own_slug_from_the_supervisor(self):
+        reply = {"result": "ok", "data": {"slug": "0123abcd_housemaint", "name": "House Maintenance"}}
+        with mock.patch.object(addon, "supervisor", return_value=reply) as ask:
+            self.assertEqual(addon.own_slug(), "0123abcd_housemaint")
+        ask.assert_called_once_with("/addons/self/info")
+        with mock.patch.object(addon, "supervisor", side_effect=addon.SupervisorError("no token")), \
+                mock.patch.object(addon, "log") as logged:
+            self.assertIsNone(addon.own_slug())
+        self.assertIn("no token", logged.call_args[0][0])
+
+    def test_prepare_fills_the_slug_into_config(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            store = Store(tmp / "config")
+            with mock.patch.object(addon, "log"):
+                addon.prepare(store, {"qr_link": "http://ha.local/hassio/ingress/{slug}/item/{id}",
+                                      "git_history": False}, slug=lambda: "0123abcd_housemaint")
+            self.assertEqual(store.config()["qr_link"],
+                             "http://ha.local/hassio/ingress/0123abcd_housemaint/item/{id}")
+        finally:
+            shutil.rmtree(tmp)
+
     def test_codes_only_when_a_link_is_set(self):
         tmp = Path(tempfile.mkdtemp())
         try:
@@ -181,28 +212,23 @@ class PackagingTests(unittest.TestCase):
         config = (ROOT / "addon" / "config.yaml").read_text(encoding="utf-8")
         self.assertEqual(re.search(r'^version: "([^"]+)"', config, re.M)[1], __version__)
 
-    def test_build_assembles_the_folder_home_assistant_builds(self):
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("build_addon", ROOT / "tools" / "build_addon.py")
-        build_addon = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(build_addon)
-        tmp = Path(tempfile.mkdtemp())
-        try:
-            out = build_addon.build(tmp / "housemaint")
-            for name in ("config.yaml", "Dockerfile", "requirements.txt", "DOCS.md", "CHANGELOG.md",
-                         "icon.png", "logo.png", "fetch_fonts.py", "app/pyproject.toml",
-                         "app/src/housemaint/addon.py", "app/src/housemaint/templates/qrcode.sty"):
-                self.assertTrue((out / name).exists(), name)
-            self.assertFalse(list(out.rglob("__pycache__")))
-            dockerfile = (out / "Dockerfile").read_text(encoding="utf-8")
-            self.assertIn("--self-test", dockerfile)
-            self.assertRegex(dockerfile, r"FROM \S+:\S+")                 # a pinned base image
-            for line in (out / "requirements.txt").read_text().splitlines():
-                if line and not line.startswith("#"):
-                    self.assertIn("==", line)                            # exact versions only
-        finally:
-            shutil.rmtree(tmp)
+    def test_dockerfile_builds_the_release_with_pinned_parts(self):
+        dockerfile = (ROOT / "addon" / "Dockerfile").read_text(encoding="utf-8")
+        self.assertRegex(dockerfile, r"FROM \S+:\S+")                       # a pinned base image
+        self.assertEqual(re.search(r"^ARG BUILD_VERSION=(\S+)$", dockerfile, re.M)[1], __version__)
+        self.assertIn('--branch "v${BUILD_VERSION}"', dockerfile)          # the tagged release
+        self.assertIn("--self-test", dockerfile)
+        for line in (ROOT / "addon" / "requirements.txt").read_text().splitlines():
+            if line and not line.startswith("#"):
+                self.assertIn("==", line)                                  # exact versions only
 
+    def test_repository_has_what_home_assistant_reads(self):
+        self.assertTrue((ROOT / "repository.yaml").exists())
+        for name in ("config.yaml", "Dockerfile", "requirements.txt", "fetch_fonts.py", "DOCS.md",
+                     "CHANGELOG.md", "icon.png", "logo.png"):
+            self.assertTrue((ROOT / "addon" / name).exists(), name)
+        changelog = (ROOT / "addon" / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn(f"## {__version__}\n", changelog)                   # an entry for this release
 
 if __name__ == "__main__":
     unittest.main()

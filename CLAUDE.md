@@ -18,8 +18,9 @@ replaced a set of LibreOffice documents. Three categories:
 
 The output is a LaTeX PDF: a landscape summary page, then a portrait
 "Maintenance Tracking Form" per item. There is a CLI (`maint`) and a
-Material-style Flask web page. In production it runs as a **local Home
-Assistant add-on** on a Raspberry Pi 5 (HA at http://homeassistant.local).
+Material-style Flask web page. In production it runs as a **Home Assistant
+add-on installed from this public GitHub repository** on a Raspberry Pi 5 (HA
+at http://homeassistant.local).
 
 ## Layout
 
@@ -41,8 +42,8 @@ src/housemaint/
   push.py      Copy on GitHub: daily push of the data folder with a deploy key (Pusher)
   export.py    export/status.json, each item's derived status for readers of the copy
   addon.py     add-on start-up, Supervisor API, --self-test
-addon/         config.yaml, Dockerfile, requirements.txt (exact pins), DOCS.md, fetch_fonts.py
-tools/build_addon.py   assembles dist/housemaint/ (the add-on folder, source under app/)
+addon/         config.yaml, Dockerfile, requirements.txt (exact pins), DOCS.md, CHANGELOG.md, fetch_fonts.py
+repository.yaml   makes the repository a Home Assistant add-on repository
 tests/         unittest; fixtures/ and golden/ are a made-up house (see below)
 ```
 
@@ -53,7 +54,6 @@ pip install -e ".[web]"
 PYTHONPATH=src python -W error::ResourceWarning -m unittest discover -s tests   # all tests
 PYTHONPATH=src python -m housemaint.addon --self-test       # what the image build runs
 PYTHONPATH=src python tests/test_upgrade.py --update-golden # only when a printout change is intended; review the diff
-python tools/build_addon.py                                  # -> dist/housemaint/
 ```
 
 Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselves when those are missing.
@@ -114,19 +114,27 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
 
 ## Home Assistant add-on
 
-- Installed as a **local** add-on: slug `local_housemaint`. Data folder
-  `/addon_configs/local_housemaint` (mapped to `/config`), git-versioned on the
-  Pi, included in HA backups. Don't switch to a GitHub add-on repository: the
-  slug would change, giving a new empty data folder and breaking the QR links
-  on every printed sheet (`qr_link` contains `local_housemaint`).
+- Installed from this repository as an **add-on repository** (since 1.3.0;
+  decided 2026-12-11 for simpler updates, accepting that QR codes printed
+  before the move broke). The Supervisor builds `addon/Dockerfile` on the
+  device, which clones the release tagged `v<version>`: the repository must
+  stay public and the tag must be pushed before the version bump reaches
+  users. Slug `<prefix>_housemaint` (prefix from the repository URL). Data
+  folder `/addon_configs/<prefix>_housemaint` (mapped to `/config`),
+  git-versioned on the Pi, included in HA backups. Before 1.3.0 it was a local
+  add-on (`local_housemaint`); moving is in addon/DOCS.md.
+- `qr_link`'s `{slug}` is filled at start-up from the Supervisor
+  (`/addons/self/info`); unknown slug means no QR codes, never a wrong link.
 - Options: `qr_link`, `sheets`, `enclosures`, `git_history`, `mqtt`, `backup_repo`.
 - The add-on's private storage is `/data` (`addon.PRIVATE`): options.json,
   mqtt_published.json, `ssh/` (deploy key, known_hosts) and backup_status.json.
   Nothing secret or add-on-internal goes in the data folder, which is pushed.
 - MQTT: Mosquitto is installed and working; entity names like
-  `sensor.housemaint_p_hvac02_remaining` are confirmed in the owner's HA. The
-  add-on looks for the broker every minute until it finds one (start order
-  after a reboot varies). One-way only. Percent remaining stops at 0 when
+  `sensor.housemaint_<task id>_remaining` are confirmed in the owner's HA.
+  Unique IDs and the client ID don't include the slug, so entities survive a
+  slug change; two instances must never run at once. The add-on looks for
+  the broker every minute until it finds one (start order after a reboot
+  varies). One-way only. Percent remaining stops at 0 when
   overdue. Topic contract is in addon/DOCS.md; the owner's other app,
   **mfdHome**, reads `housemaint/consumables`. Keep that contract stable.
 - `requirements.txt` uses exact pins; the Dockerfile pins the base image; the
@@ -136,18 +144,18 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
 
 1. Tests pass.
 2. Same version in `pyproject.toml`, `src/housemaint/__init__.py`,
-   `addon/config.yaml` (tests enforce it); new section at the top of CHANGELOG.md.
-3. Commit, `git tag -a vX.Y.Z`, push with tags.
-4. `python tools/build_addon.py`, zip `dist/housemaint` as
-   `housemaint-addon-X.Y.Z.zip`, attach to a GitHub Release.
-5. Owner installs: replace the contents of `\\homeassistant.local\addons\housemaint`
-   with `dist/housemaint`, then Add-on Store, Check for updates, Update (with
-   "Back up before updating" ticked).
+   `addon/config.yaml` and the Dockerfile's `BUILD_VERSION` default (tests
+   enforce it); new section at the top of `addon/CHANGELOG.md`.
+3. Commit, `git tag -a vX.Y.Z`, push the commit and tag together
+   (`git push origin main vX.Y.Z`).
+4. Owner updates: Add-on store, Check for updates, Update (with "Back up
+   before updating" ticked). The image builds on the Pi from the tag.
 
 ## Data and privacy
 
-- No real household data in this repository. `tests/fixtures` and
-  `tests/golden` are a made-up house with the same shape of history as the real
+- **This repository is public.** No real household data, secrets, tokens,
+  keys, addresses or house-specific entity IDs in it, in any commit.
+  `tests/fixtures` and `tests/golden` are a made-up house with the same shape of history as the real
   one (the engine reproduces its 8 old summaries). Don't copy anything from the
   real data folder into tests, examples or docs.
 - `data/` is git-ignored (the CLI's default data folder).

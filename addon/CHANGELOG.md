@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.0
+
+- **Installed from GitHub**: this repository is now a Home Assistant add-on
+  repository. Add `https://github.com/mattkab2/housemaint` in the add-on
+  store, and updates arrive through **Check for updates** like any other
+  add-on. Home Assistant builds the image on the device from the tagged
+  release; there is no add-on folder to copy to `/addons` any more.
+- The add-on's slug changes from `local_housemaint` to `<prefix>_housemaint`
+  (the prefix comes from the repository's address), so it is a new add-on with
+  a new, empty data folder. **Moving from the local add-on** in the
+  Documentation tab gives the steps: copy the data folder across, set the
+  options, and add the new deploy key on GitHub. QR codes on sheets printed
+  before the move open the old address and no longer work.
+- The `qr_link` option's default is
+  `http://homeassistant.local/hassio/ingress/{slug}/item/{id}`: the add-on fills
+  in `{slug}` with its own slug at start-up. If Home Assistant can't tell it,
+  sheets print without QR codes rather than with a wrong link.
+- MQTT entities keep their IDs, so Home Assistant automations and other apps
+  reading them carry on unchanged.
+
 ## 1.2.0
 
 - **Copy on GitHub**: with the new `backup_repo` option (the SSH address of an

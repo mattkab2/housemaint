@@ -6,13 +6,50 @@ item. Open it from **Maintenance** in the sidebar.
 
 ## Where the data is
 
-Everything lives in the add-on's config folder: `/addon_configs/local_housemaint`
-over Samba. It is included in Home Assistant's backups. The command line
+Everything lives in the add-on's config folder: `/addon_configs/<prefix>_housemaint`
+over Samba (the prefix is eight letters and digits Home Assistant derives from
+the repository's address; the folder is the only one ending in `_housemaint`). It is included in Home Assistant's backups. The command line
 (`maint --data <that folder>`) works on it from another computer too.
 
 The folder is versioned with git: every change is committed, including files
 copied in or edited by hand while the add-on was stopped (they're committed at
 the next start).
+
+## Moving from the local add-on
+
+Before 1.3.0 the add-on was installed by copying a folder to the `/addons`
+share (slug `local_housemaint`). Installed from GitHub it is a new add-on with
+its own, empty data folder. To move the data across:
+
+1. **Settings → System → Backups**: make a full backup. In the old add-on,
+   Reports page, **Copy on GitHub**: press **Push now** if it's set up.
+2. **Settings → Add-ons → Add-on store → ⋮ → Repositories**: add
+   `https://github.com/mattkab2/housemaint`. Install **House Maintenance**
+   from it. **Don't start it yet.**
+3. Stop the old add-on (the one marked local). The two must never run at
+   once: they would share MQTT topics.
+4. Over Samba, open `addon_configs`. Copy **everything** in `local_housemaint`,
+   including the hidden `.git` folder (Windows: View → Show → Hidden items;
+   macOS: Cmd+Shift+.), into the new folder ending in `_housemaint`, which the
+   install created. Replace anything already there.
+5. New add-on, **Configuration** tab: set **backup_repo** to the old add-on's
+   value, and any other option you had changed. Leave **qr_link** at its
+   default.
+6. Start it and read the **Log** tab: it names the data folder, the QR link
+   (with the new slug) and the check result. Open **Maintenance** in the
+   sidebar and check the items are all there.
+7. Copy on GitHub: the new add-on made a new deploy key (Reports page). On
+   GitHub, in the copy's repository, **Settings → Deploy keys**: add it with
+   **Allow write access**, and delete the old key. Press **Push now**.
+8. MQTT entities keep their IDs; check one updates (Settings → Devices &
+   services → MQTT).
+9. Uninstall the old add-on. If it offers to delete its data, leave that
+   unticked until you're sure of the new one. Then delete the `housemaint`
+   folder from the `addons` share, so the local add-on doesn't come back.
+
+QR codes printed before the move point at the old address. Issuing a report
+with **Sheets: all** on the Reports page reprints every sheet with the new
+link.
 
 ## Item IDs
 

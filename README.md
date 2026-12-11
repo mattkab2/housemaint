@@ -245,22 +245,24 @@ refused.
 
 ## Home Assistant add-on
 
+This repository is a Home Assistant add-on repository (`repository.yaml`):
+add `https://github.com/mattkab2/housemaint` in the add-on store.
 `addon/` holds the add-on: `config.yaml`, the `Dockerfile`, pinned Python
-libraries, docs (`DOCS.md`, shown on the add-on's Documentation tab) and
-icons. `python tools/build_addon.py` copies it, with the program, to
-`dist/housemaint/`, which goes in the Pi's `/addons` share as a local add-on.
-Home Assistant builds the image on the Pi.
+libraries, docs (`DOCS.md`, shown on the add-on's Documentation tab),
+`CHANGELOG.md` and icons. Home Assistant builds the image on the device from
+the release tagged `v<version>`. Moving from the pre-1.3.0 local add-on:
+`addon/DOCS.md`, "Moving from the local add-on".
 
 - **Access**: a **Maintenance** sidebar entry, through ingress, so it uses
   Home Assistant's login. The add-on only answers Home Assistant's own proxy.
-- **Data**: the add-on's config folder (`/addon_configs/local_housemaint` over
-  Samba), included in backups and versioned with git. Files copied in or
+- **Data**: the add-on's config folder (`/addon_configs/<prefix>_housemaint`
+  over Samba), included in backups and versioned with git. Files copied in or
   edited while the add-on is stopped are committed at the next start.
 - **Start-up** (`housemaint/addon.py`): takes Home Assistant's time zone,
   prepares the data folder, upgrades it if an update needs that, serves the
   page with waitress, and logs what `maint check --compile` finds.
-- **QR codes**: the `qr_link` option (`{id}` becomes the item ID) is printed
-  as a QR code on each sheet. Scanning one opens that item in Home Assistant.
+- **QR codes**: the `qr_link` option (`{id}` becomes the item ID, `{slug}`
+  the add-on's slug) is printed as a QR code on each sheet. Scanning one opens that item in Home Assistant.
   The add-on copies the option into `config.json`, so reports printed from a
   PC match.
 - **Copy on GitHub**: with the `backup_repo` option set, the add-on pushes the
@@ -448,9 +450,13 @@ keeps an update safe:
    `src/housemaint/migrate.py`, add the migration (rules in that file), and
    add a test that upgrades the existing fixtures. Freeze a fixture of the
    new format next to them.
-4. Raise the version in `pyproject.toml`, `src/housemaint/__init__.py` and
-   `addon/config.yaml` (tests check that they match) and add a
-   `CHANGELOG.md` entry.
+4. Raise the version in `pyproject.toml`, `src/housemaint/__init__.py`,
+   `addon/config.yaml` and the Dockerfile's `BUILD_VERSION` default (tests
+   check that they match) and add an `addon/CHANGELOG.md` entry.
+5. Commit, tag `vX.Y.Z`, and push the commit and the tag together. Home
+   Assistant offers the update after **Check for updates** in the add-on
+   store; the tag must be on GitHub before anyone updates, since the image is
+   built from it.
 
 ## Roadmap
 
