@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.0
+
+- **Remaining counts down a consumable's life** on seasonal tasks: a year
+  divided by the number of seasons it's done in (spring and fall: six
+  months; one season: a year), from its last replacement. A part replaced
+  off-cycle can therefore reach 0% before its season comes round (it stays
+  at 0% until replaced), or still have life left when it does. When a part
+  is due (Next due, Due, the rounds) still follows the seasons.
+- Tasks on an interval or an annual date are unchanged: their Remaining
+  already counted down from the last change to the due date.
+- No change to the data folder.
+
 ## 1.4.0
 
 - **Consumables on their own seasons**: in a seasonal task, a consumable can

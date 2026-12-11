@@ -314,7 +314,7 @@ works as before and says so in the log. The `mqtt` option turns it off.
 
 | Entity | State |
 |---|---|
-| `sensor.housemaint_p_hvac02_remaining` | percent of the interval left: 100 just after a change, 0 on the due date, and 0 while overdue |
+| `sensor.housemaint_p_hvac02_remaining` | percent of life left: 100 just after a change, down to 0, where it stays until the next. On a dated schedule it reaches 0 on the due date; a seasonal task or part has a life of a year divided by its seasons (spring and fall: six months), so it can reach 0 before its season or have some left when the season comes |
 | `sensor.housemaint_p_hvac02_next_due` | the due date (a seasonal task: the first day of its season) |
 | `sensor.housemaint_p_hvac02_last_replaced` | the last completion (skipped rounds don't count) |
 | `binary_sensor.housemaint_p_hvac02_due` | on from the due date until it's done |

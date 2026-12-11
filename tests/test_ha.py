@@ -51,13 +51,24 @@ class StatusTests(unittest.TestCase):
         it.add_event(D(2026, 11, 2), "skipped")                    # a skip replaces nothing
         self.assertEqual(ha.status(it, D(2026, 11, 2))["last_replaced"], "2026-11-01")
 
-    def test_seasonal_counts_down_to_the_season(self):
+    def test_seasonal_counts_down_its_life(self):
         it = Item("P-HVAC03", "Humidifier pad", origin=D(2026, 1, 1), schedule=Seasonal(["fall"]))
         it.add_event(D(2026, 10, 1), "completed")                  # next: Fall 2027, from 09/21/2027
-        doc = ha.status(it, D(2027, 3, 1))
-        self.assertEqual((doc["next_due"], doc["due"]), ("2027-09-21", False))
-        self.assertEqual(doc["percent_remaining"], round(100 * 204 / 355))
-        self.assertTrue(ha.status(it, D(2027, 10, 1))["due"])     # in season: due, not overdue
+        doc = ha.status(it, D(2027, 3, 1))                         # a year's life: 151 days used
+        self.assertEqual((doc["next_due"], doc["due"], doc["percent_remaining"]),
+                         ("2027-09-21", False, round(100 * (1 - 151 / 365.25))))
+        doc = ha.status(it, D(2027, 10, 1))                        # in season: due, not overdue
+        self.assertEqual((doc["due"], doc["days_overdue"], doc["percent_remaining"]), (True, 0, 0))
+
+    def test_a_part_can_wear_out_before_its_season(self):
+        it = Item("P-HVAC04", "Filters", origin=D(2026, 1, 1), schedule=Seasonal(["spring", "fall"]))
+        it.set_consumables("Main: 20x25x4\nAux: 16x20x1 @ Spring", D(2026, 1, 1))
+        it.add_event(D(2026, 11, 7), "completed", parts={"Main": "2026-11-07", "Aux": "2026-11-07"})
+        it.add_event(D(2027, 4, 1), "completed", parts={"Main": "2027-04-01", "Aux": "skipped"})
+        parts = {p["name"]: p for p in ha.status(it, D(2027, 12, 1))["parts"]}
+        self.assertEqual((parts["Aux"]["percent_remaining"], parts["Aux"]["due"], parts["Aux"]["next_due"]),
+                         (0, False, "2028-03-21"))                 # a year's life used; due next spring
+        self.assertEqual(parts["Main"]["percent_remaining"], 0)    # six months' life, past due in Fall
         self.assertEqual(ha.status(it, D(2027, 10, 1))["days_overdue"], 0)
 
     def test_paused_as_needed_and_cancelled(self):

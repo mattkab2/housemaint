@@ -21,10 +21,13 @@ Home Assistant gets four entities per task through MQTT discovery, grouped
 under a device named after the task: Remaining (%), Next due (date), Last
 replaced (date) and Due (on/off). They read the state document above.
 
-percent_remaining runs from 100 just after a replacement to 0 on the due
-date and stays at 0 while overdue (days_overdue says by how much). The due
-date is the round's due date, or for a seasonal task the first day of its
-season. Deferred tasks report "paused" with no due date; cancelled ones are
+percent_remaining runs from 100 just after a replacement down to 0 and stays
+at 0 (days_overdue says how long the round has been overdue). On a dated
+schedule it reaches 0 on the due date. A seasonal task or part counts down
+its life instead, a year divided by its number of seasons (spring and fall:
+six months), so it can reach 0 before its season comes round or still have
+some left when it does. The due date (next_due, due) is the round's due
+date, or for a seasonal task the first day of its season. Deferred tasks report "paused" with no due date; cancelled ones are
 removed.
 
 A seasonal task whose consumables have their own seasons (see model.py) also
@@ -51,6 +54,9 @@ from typing import Any
 from . import __version__
 from .engine import part_due, replay
 from .model import Item
+from .schedule import Seasonal
+
+YEAR = 365.25
 from .store import Store
 
 PREFIX = "housemaint"
@@ -71,13 +77,19 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
 
 
-def _timing(due: date, deadline: date | None, last: date | None, start: date, today: date) -> dict:
-    """next_due, days_remaining, days_overdue, percent_remaining and due for a due date."""
-    span = max((due - (last or start)).days, 1)
+def _timing(due: date, deadline: date | None, last: date | None, start: date, today: date,
+            seasons: int = 0) -> dict:
+    """next_due, days_remaining, days_overdue, percent_remaining and due for a due
+    date; with `seasons`, the percentage is of a life of a year / seasons."""
+    since = last or start
     left = (due - today).days
+    if seasons:
+        percent = 100 * (1 - (today - since).days / (YEAR / seasons))
+    else:
+        percent = 100 * left / max((due - since).days, 1)
     return {"next_due": due.isoformat(), "days_remaining": max(left, 0),
             "days_overdue": 0 if deadline is None else max((today - deadline).days, 0),
-            "percent_remaining": min(100, max(0, round(100 * left / span))), "due": left <= 0}
+            "percent_remaining": min(100, max(0, round(percent))), "due": left <= 0}
 
 
 def status(item: Item, today: date, lead: int = 14) -> dict | None:
@@ -96,7 +108,8 @@ def status(item: Item, today: date, lead: int = 14) -> dict | None:
     start = item.start_date() or today
     if rnd is not None:
         due = rnd.due or rnd.starts or rnd.opens  # dated, seasonal, as-needed (needed since it opened)
-        doc.update(_timing(due, None if rnd.open_ended else rnd.deadline, last, start, today))
+        seasons = len(item.schedule.seasons) if isinstance(item.schedule, Seasonal) else 0
+        doc.update(_timing(due, None if rnd.open_ended else rnd.deadline, last, start, today, seasons))
     if item.part_seasons:
         parts: list[dict[str, Any]] = []
         for c in item.consumables:
@@ -108,7 +121,7 @@ def status(item: Item, today: date, lead: int = 14) -> dict | None:
                     "due": False, "paused": paused}
             occ = None if paused else part_due(item, s, c)
             if occ is not None:
-                part.update(_timing(occ.start, occ.end, plast, start, today))
+                part.update(_timing(occ.start, occ.end, plast, start, today, len(item.seasons_of(c))))
             parts.append(part)
         doc["parts"] = parts
         timed = [p for p in parts if p["percent_remaining"] is not None]

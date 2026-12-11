@@ -3,7 +3,7 @@
 FROM ghcr.io/home-assistant/base-python:3.13-alpine3.24
 # The Supervisor passes the add-on's version; the default keeps local builds
 # on the matching release (a test checks it equals the program's version).
-ARG BUILD_VERSION=1.4.0
+ARG BUILD_VERSION=1.5.0
 
 # pdflatex with only the TeX Live parts the report uses (see render.py); LuaLaTeX
 # and the latexextra collection for the markdown package (Markdown enclosures);
