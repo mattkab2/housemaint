@@ -246,7 +246,9 @@ refused.
 ## Home Assistant add-on
 
 This repository is a Home Assistant add-on repository (`repository.yaml`):
-add `https://github.com/mattkab2/housemaint` in the add-on store.
+add `https://github.com/mattkab2/housemaint` under **Settings → Apps →
+Install app → ⋮ → Repositories** (the app store, not the Marketplace, which
+holds integrations and cards).
 `addon/` holds the add-on: `config.yaml`, the `Dockerfile`, pinned Python
 libraries, docs (`DOCS.md`, shown on the add-on's Documentation tab),
 `CHANGELOG.md` and icons. Home Assistant builds the image on the device from
@@ -454,7 +456,7 @@ keeps an update safe:
    `addon/config.yaml` and the Dockerfile's `BUILD_VERSION` default (tests
    check that they match) and add an `addon/CHANGELOG.md` entry.
 5. Commit, tag `vX.Y.Z`, and push the commit and the tag together. Home
-   Assistant offers the update after **Check for updates** in the add-on
+   Assistant offers the update after **⋮ → Check for updates** in the app
    store; the tag must be on GitHub before anyone updates, since the image is
    built from it.
 

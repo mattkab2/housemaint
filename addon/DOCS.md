@@ -23,8 +23,9 @@ its own, empty data folder. To move the data across:
 
 1. **Settings → System → Backups**: make a full backup. In the old add-on,
    Reports page, **Copy on GitHub**: press **Push now** if it's set up.
-2. **Settings → Add-ons → Add-on store → ⋮ → Repositories**: add
-   `https://github.com/mattkab2/housemaint`. Install **House Maintenance**
+2. **Settings → Apps → Install app → ⋮ → Repositories → Add**: enter
+   `https://github.com/mattkab2/housemaint`. (Not **Settings → Marketplace**:
+   that holds integrations and cards, not apps.) Install **House Maintenance**
    from it. **Don't start it yet.**
 3. Stop the old add-on (the one marked local). The two must never run at
    once: they would share MQTT topics.

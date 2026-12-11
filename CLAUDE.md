@@ -148,7 +148,7 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
    enforce it); new section at the top of `addon/CHANGELOG.md`.
 3. Commit, `git tag -a vX.Y.Z`, push the commit and tag together
    (`git push origin main vX.Y.Z`).
-4. Owner updates: Add-on store, Check for updates, Update (with "Back up
+4. Owner updates: Settings → Apps → Install app → ⋮ → Check for updates, Update (with "Back up
    before updating" ticked). The image builds on the Pi from the tag.
 
 ## Data and privacy
