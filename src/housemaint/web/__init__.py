@@ -8,6 +8,7 @@ and only accepts connections from the ingress proxy (`allowed_peers`).
 Every change goes through housemaint.actions, so it is locked, saved and
 committed exactly as from the command line. Pages are server-rendered; each
 form posts, and the response redirects back to the page it came from.
+Under the add-on, `pusher` (push.py) adds the Reports page's "Copy on GitHub" panel.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from __future__ import annotations
 import io
 import os
 import re
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import parse_qsl, urlencode
 from pathlib import Path
 from typing import Any
@@ -50,9 +51,10 @@ class _IngressPrefix:
         return self.app(environ, start_response)
 
 
-def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None) -> Flask:
+def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, pusher=None) -> Flask:
     """The web app for the data folder at `data`. With `allowed_peers`, requests
-    from any other address are refused."""
+    from any other address are refused. `pusher` (a push.Pusher) shows the
+    Copy on GitHub panel and its Push now button."""
     app = Flask(__name__)
     app.secret_key = os.urandom(24)
     app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # enclosures
@@ -61,7 +63,7 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None) -
     for line in migrate(store):  # after an update; a NewerDataError stops start-up
         app.logger.warning(line)
 
-    app.jinja_env.filters.update(short=short, long=long)
+    app.jinja_env.filters.update(short=short, long=long, stamp=_stamp)
     app.jinja_env.globals.update(describe_event=describe_event, describe_days=describe_days)
     app.jinja_env.globals.update(CATEGORIES=CATEGORIES, TEXT_FIELDS=TEXT_FIELDS, CODES=CODES,
                                  NAMES=NAMES, SEASONS=ORDER, UNITS=UNITS, STATUSES=CYCLE_STATUSES)
@@ -166,7 +168,8 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None) -
                                cfg=store.config(),
                                known={i.id for i in store.items()} | set(store.former_ids()) if legacy else set(),
                                legacy_rows={p: [r for r in rec.rows if r["id"][:1] == p] for p in CATEGORIES},
-                               summary=None if rec.issued else build_summary(store, chosen))
+                               summary=None if rec.issued else build_summary(store, chosen),
+                               copy=pusher.panel() if pusher else None)
 
     @app.get("/reports/<d>/pdf")
     def report_pdf(d: str) -> Response:
@@ -327,10 +330,23 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None) -
         flash(f"Issued the {long(rec.date)} report")
         return redirect(url_for("reports", d=d))
 
+    @app.post("/copy/push")
+    def push_now() -> Response:
+        """Copy on GitHub's Push now: start a push in the background and come back at once."""
+        if pusher is None:
+            abort(404)
+        flash("Pushing\u2026 reload the page in a minute to see how it went" if pusher.push_soon()
+              else "A push is already running")
+        return redirect(_back())
+
     return app
 
 
 # ---------------------------------------------------------------- helpers
+def _stamp(iso: str | None) -> str:
+    """'2026-12-10T03:00:12' -> '12/10/2026 at 03:00'."""
+    return f"{datetime.fromisoformat(iso):%m/%d/%Y at %H:%M}" if iso else "never"
+
 def _initials(name: str | None) -> str:
     """'Sam Lee' -> 'SL'."""
     return "".join(w[0] for w in (name or "").split()[:2]).upper() or "?"

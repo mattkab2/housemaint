@@ -163,7 +163,13 @@ the add-on restarting for an update) is cleared straight away.
 **Version history.** Run `maint init --git` once. After that, every change is
 committed to a git repository in the data folder, so any edit can be seen
 and undone. `maint backup` pushes the history to a git remote, such as a NAS
-or a private repository, so a copy lives off the Pi.
+or a private repository, so a copy lives off the Pi. The add-on can push it to
+a private GitHub repository every day by itself (*Copy on GitHub* below).
+
+**Reading the data from another program** (a home wiki, say): see "Reading
+the data" in [addon/DOCS.md](addon/DOCS.md). In short, check `data_version` in
+`config.json`, and read `export/status.json` for each item's current status
+rather than working it out from the history.
 
 **One copy of the data.** Once the add-on is running, the data folder on the
 Pi is the real one. Point the command line at it (`--data` or
@@ -257,9 +263,15 @@ Home Assistant builds the image on the Pi.
   as a QR code on each sheet. Scanning one opens that item in Home Assistant.
   The add-on copies the option into `config.json`, so reports printed from a
   PC match.
+- **Copy on GitHub**: with the `backup_repo` option set, the add-on pushes the
+  data folder, with its history, to that private repository daily at about
+  03:00 (and at start-up if the last push is more than a day old), using a
+  deploy key it makes and keeps in its private storage. The Reports page shows
+  the key, the last push and any error, and has **Push now**. Before each push
+  it refreshes `export/status.json`. Setup steps are in `addon/DOCS.md`.
 - **Image checks**: the build runs `python -m housemaint.addon --self-test`,
   which compiles a report using every printed feature (including an enclosure
-  and QR codes) and opens every page. A TeX package or file missing from the
+  and QR codes), opens every page, and checks that ssh and ssh-keygen are there. A TeX package or file missing from the
   image fails the build, not the first report.
 
 ## Consumables in Home Assistant
@@ -398,6 +410,7 @@ with LaTeX braces.
 - printing enclosures and the fallback when one is broken
 - links between items, and the page at phone width
 - an exact reproduction of every old summary from an imported history
+- Copy on GitHub (with a local repository standing in) and export/status.json
 - updates: upgrading frozen data folders in every past format, and the
   printout against stored copies (see below)
 

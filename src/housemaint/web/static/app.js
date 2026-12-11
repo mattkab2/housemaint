@@ -1,6 +1,6 @@
 // Small enhancements over server-rendered pages: dialogs, fields that show for
-// one choice only, clickable rows, keyboard shortcuts, and keeping the scroll
-// position when a form reloads the page.
+// one choice only, copy buttons, clickable rows, keyboard shortcuts, and keeping
+// the scroll position when a form reloads the page.
 (function () {
   "use strict";
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -96,6 +96,20 @@
         log: "Edit log entry", event: "Edit history event", origin: "Change origin date", enclosure: "Edit file"
       }[what];
       openDialog(dialog);
+    });
+  });
+
+  // Copy buttons (data-copy="#field"). The page is often served over plain
+  // http, where the Clipboard API is missing, so fall back to selecting the text.
+  $$("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var field = $(btn.getAttribute("data-copy")), done = function () { btn.textContent = "Copied"; };
+      field.select();
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(field.value).then(done, function () { if (document.execCommand("copy")) done(); });
+      } else if (document.execCommand("copy")) {
+        done();
+      }
     });
   });
 

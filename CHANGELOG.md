@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.0
+
+- **Copy on GitHub**: with the new `backup_repo` option (the SSH address of an
+  empty private repository), the add-on pushes the data folder, with its whole
+  history, to that repository's `main` branch once a day at about 03:00, and at
+  start-up if the last push is more than a day old. It never pulls, merges or
+  forces. It authenticates with a deploy key it makes on first start and keeps
+  in its private storage, never in the data folder. Setup is in the
+  Documentation tab.
+- The Reports page has a **Copy on GitHub** panel: the repository, the last
+  push, the last error in plain words, the deploy key with a Copy button, and
+  **Push now**.
+- `export/status.json` in the data folder: each item's current status (open,
+  closed, deferred or delayed, its round, next due and last done dates, former
+  IDs, links and consumables), worked out by the add-on before each push so a
+  program reading the copy doesn't have to. The data format is unchanged (4);
+  "Reading the data" in the Documentation tab describes the layout.
+- The add-on image adds the SSH client, and its build checks it's there.
+
 ## 1.1.1
 
 - A new repair or improvement (R/Q) always starts with a log entry: the one

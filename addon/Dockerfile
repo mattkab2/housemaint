@@ -4,9 +4,10 @@ FROM ghcr.io/home-assistant/base-python:3.13-alpine3.24
 
 # pdflatex with only the TeX Live parts the report uses (see render.py); LuaLaTeX
 # and the latexextra collection for the markdown package (Markdown enclosures);
-# git for the data folder's history. Git runs as root on files that arrive
-# over Samba, so it is told to trust any folder.
-RUN apk add --no-cache git texlive texmf-dist-latexrecommended texmf-dist-fontsrecommended \
+# git for the data folder's history, and the SSH client (ssh and ssh-keygen)
+# to push it to GitHub. Git runs as root on files that arrive over Samba, so
+# it is told to trust any folder.
+RUN apk add --no-cache git openssh-client texlive texmf-dist-latexrecommended texmf-dist-fontsrecommended \
         texlive-luatex texmf-dist-latexextra \
     && git config --system --add safe.directory '*'
 

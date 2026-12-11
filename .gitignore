@@ -6,3 +6,4 @@ dist/
 maintenance-*.pdf
 maintenance-*.tex
 data/
+*.zip

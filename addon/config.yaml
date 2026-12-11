@@ -1,7 +1,7 @@
 # Home Assistant add-on definition. `tools/build_addon.py` copies this folder,
 # with the program, into dist/housemaint/: copy that to the Pi's /addons share.
 name: House Maintenance
-version: "1.1.1"  # must match the program's version (a test checks)
+version: "1.2.0"  # must match the program's version (a test checks)
 slug: housemaint
 description: Corrective, proactive and ongoing house maintenance, with a biweekly printed report
 arch:
@@ -26,9 +26,11 @@ options:
   enclosures: new
   git_history: true
   mqtt: true
+  backup_repo: ""  # e.g. git@github.com:<you>/house-data.git; empty for no copy
 schema:
   qr_link: str?
   sheets: list(changed|all|none)
   enclosures: list(new|all|none)
   git_history: bool
   mqtt: bool
+  backup_repo: str?

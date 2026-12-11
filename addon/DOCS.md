@@ -105,6 +105,120 @@ task, or one whose consumables are removed, disappears (its entities are deleted
 - **git_history**: keep the git history of the data folder (on by default).
 - **mqtt**: report consumables to Home Assistant when the Mosquitto broker app is
   installed (on by default).
+- **backup_repo**: a private GitHub repository to copy the data folder to every
+  day, as its SSH address (`git@github.com:<you>/house-data.git`). Empty (the
+  default) for no copy. It needs `git_history`. See *Copy on GitHub*.
+
+## Copy on GitHub
+
+The add-on can push the data folder, with its whole history, to a private
+GitHub repository once a day (at about 03:00), so other programs (a home wiki,
+say) can read it there. Everything in the folder goes: items, reports and
+their PDFs, enclosures (scans, photos), `config.json` and `export/`. Data only
+flows out: the add-on never pulls, merges or overwrites anything on GitHub.
+
+**Setup, once:**
+
+1. On GitHub, create a **private** repository (e.g. `house-data`) and leave it
+   **empty**: no README, .gitignore or licence. Use a new repository, never
+   the add-on's code repository.
+2. In the add-on's Configuration tab, set **backup_repo** to its SSH address,
+   `git@github.com:<you>/house-data.git`, save, and restart the add-on.
+3. The add-on makes its own key the first time. Open **Reports** in the
+   Maintenance page: the **Copy on GitHub** panel shows it (it's also in the
+   log). Click **Copy key**.
+4. On GitHub, open the repository's **Settings → Deploy keys → Add deploy key**,
+   paste the key, tick **Allow write access**, and add it.
+5. Back on the Reports page, click **Push now**. The first push carries every
+   attachment, so it can take a few minutes; reload the page to see "Last
+   pushed" and any error. The log says what happened too.
+
+The key lives in the add-on's private storage, never in the data folder (which
+is what gets pushed), and only works for that one repository. GitHub's server
+keys are built in, so the add-on only ever sends the data to the real GitHub.
+
+**When it fails**, the panel and the log say why, and it tries again at the
+next daily push. The usual reasons:
+
+- *Permission denied*: the deploy key isn't added, or *Allow write access*
+  wasn't ticked.
+- *Repository not found*: `backup_repo` is mistyped, or the key was added to
+  another repository.
+- *Rejected*: the repository has commits the add-on doesn't have, usually a
+  README GitHub created. Delete the repository, create it again empty, and add
+  the deploy key again (a new repository needs it added again).
+- *Files over 100 MB*: GitHub refuses them, and the message names the file.
+  The page can't attach files that large, but one copied in over Samba could be.
+
+At start-up the add-on pushes if the last successful push was more than a day
+ago. A scheduled push with nothing new since the last one is skipped.
+
+## Reading the data
+
+What a program reading the GitHub copy can rely on. It's the branch `main`.
+
+```
+config.json                each setting, and data_version
+items/<ID>.json            one file per item (R001, Q001, P-HVAC01, ...)
+reports/<date>.json        one per report: notes box, issue time, rows printed
+reports/<date>.pdf         each issued report as printed
+enclosures/<ID>/<file>     files attached to an item; enclosures/_removed/ holds detached ones
+export/status.json         each item's current status (the easy way in, below)
+```
+
+**Check `data_version` first.** `config.json` carries `data_version`
+(currently 4). A reader should refuse a folder whose `data_version` is newer
+than the one it was written for: the format may have changed in a way it
+can't see. Older versions are upgraded by the add-on when it starts, so the
+copy is always at the add-on's version.
+
+**export/status.json** is written by the add-on before each push. Use it
+rather than working status out from the history, which takes the add-on's
+rules. It has nothing that changes from day to day, such as days remaining, so
+work those out from `next_due`.
+
+```json
+{"export_version": 1, "data_version": 4,
+ "items": [{"id": "P-HVAC02", "former_ids": ["P002"], "category": "P",
+            "type": "HVAC", "title": "Replace Furnace Filter", "origin": "2026-03-01",
+            "status": "open", "status_since": null, "delayed_until": null,
+            "schedule": "Every 30 days", "round": "Due 11/04/2026",
+            "round_status": "scheduling", "next_due": "2026-11-04",
+            "last_done": "2026-10-05", "related": ["R004"],
+            "consumables": [{"name": "Furnace filter", "part": "16x25x1 MERV 8"}]}]}
+```
+
+- `status`: `open`, `completed`, `cancelled`, `deferred` (off the report until
+  resumed) or `delayed` (until `delayed_until`); `status_since` is when that
+  happened. An ongoing (P) task stays `open` between rounds.
+- `round`, `round_status` (`scheduling`, `in_progress` or null) and `next_due`
+  are for ongoing tasks: the current round and the day it's due by (for a
+  seasonal task, the season's last day). `next_due` is null for an as-needed
+  task and while deferred. A `next_due` in the past means overdue.
+- `last_done`: the last completion (for a P task, of a round; skipped rounds
+  don't count).
+- `export_version` goes up only if a field changes meaning or is removed;
+  new fields may appear at any time.
+
+**items/<ID>.json** holds what was entered: `id`, `title`, `origin`
+(YYYY-MM-DD or null), `schedule` (P items: `{"type": "seasonal", "seasons":
+[...]}`, `{"type": "interval", "every": 90, "unit": "days"}`, `{"type":
+"annual", "month": 4, "day": 1}` or `{"type": "as_needed"}`, plus
+`notice_days` when set), the text sections `comments`, `next_steps`,
+`procedure` and `reference`, `enclosures` (`title`, `file` under
+`enclosures/`, `added`), `consumables` and `related` (only when there are
+any), `log` (`date`, `entry`, `by`) and `history`: machine events (`date`,
+`event`, and the event's own fields), such as `completed`, `deferred`,
+`renamed` or `renumbered`. Current status is not stored; it's worked out from
+the history, which is what `export/status.json` saves you doing.
+
+**IDs can change.** When an ongoing task moves to another type, its ID
+changes (P-INTR01 becomes P-EXTR02): the file is renamed, its enclosure folder
+moves, and links in other items follow. The item's history gets a
+`renumbered` event with the old ID (`{"event": "renumbered", "from":
+"P-INTR01"}`), and `former_ids` in `export/status.json` lists every old ID.
+Keep links on the reader's side keyed in a way that survives this, or look
+old IDs up in `former_ids`.
 
 ## Updating
 

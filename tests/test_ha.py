@@ -278,7 +278,7 @@ class PublisherTests(unittest.TestCase):
                                              "username": "addons", "password": "secret"}}
         with mock.patch.object(addon, "supervisor", side_effect=supervisor), \
              mock.patch.object(addon, "log", self.logs.append), \
-             mock.patch.object(addon, "OPTIONS", self.tmp / "options.json"), \
+             mock.patch.object(addon, "PRIVATE", self.tmp), \
              mock.patch.object(addon, "BROKER_CHECK", 0.05):
             threading.Thread(target=addon.run_mqtt, args=(self.store, lambda: self.stop), daemon=True).start()
             self.wait_for(lambda: "housemaint/consumables" in self.broker.topics())

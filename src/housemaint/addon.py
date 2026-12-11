@@ -13,18 +13,23 @@ On every start:
      what `maint check --compile` finds, so a broken TeX install shows up at once;
   6. publish consumable status to Home Assistant over MQTT (see mqtt.py and
      ha.py) once the Mosquitto broker app is running; until then, ask the
-     Supervisor for it every minute, so the order the apps start in doesn't matter.
+     Supervisor for it every minute, so the order the apps start in doesn't matter;
+  7. with the `backup_repo` option set, push the data folder's history to that
+     repository daily (push.py), with a deploy key kept in /data/ssh.
 
 `python -m housemaint.addon --self-test` builds a sample report with every
 feature the printout uses and seasonal checklists, and opens each web page;
 the image build runs it, so a TeX package or a file missing from the image
-fails the build rather than the first real report.
+fails the build rather than the first real report. It also checks that ssh and
+ssh-keygen (for Copy on GitHub) are installed.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -37,6 +42,7 @@ from typing import Callable
 
 from .check import run_checks
 from .model import Item
+from .push import Pusher
 from .render import build_checklist, compile_pdf, render_pdf
 from .schedule import Seasonal
 from .store import Store
@@ -48,6 +54,9 @@ OPTIONS = Path(os.environ.get("HOUSEMAINT_OPTIONS", "/data/options.json"))
 REPORT_OPTIONS = {"qr_link": ("QR link on sheets", ""), "sheets": ("sheets printed", "changed"),
                   "enclosures": ("enclosures printed", "new")}
 DATA = Path(os.environ.get("HOUSEMAINT_DATA", "/config"))
+# The add-on's private storage (/data): the deploy key and push status go here,
+# never in the data folder, which is what gets pushed.
+PRIVATE = OPTIONS.parent
 PORT = int(os.environ.get("HOUSEMAINT_PORT", "8099"))
 # Home Assistant's Supervisor: the ingress proxy and the watchdog connect from here.
 SUPERVISOR = "172.30.32.2"
@@ -150,7 +159,7 @@ def run_mqtt(store: Store, stop: Callable[[], bool] = lambda: False) -> None:
         return Client(b["host"], int(b.get("port", 1883)), b.get("username"), b.get("password"),
                       client_id="housemaint", will=(AVAILABILITY, "offline"))
 
-    Publisher(store, make_client, OPTIONS.parent / "mqtt_published.json", log).run_forever(stop)
+    Publisher(store, make_client, PRIVATE / "mqtt_published.json", log).run_forever(stop)
 
 
 def start_mqtt(store: Store, options: dict) -> None:
@@ -159,6 +168,26 @@ def start_mqtt(store: Store, options: dict) -> None:
         log("MQTT: off in the options")
         return
     threading.Thread(target=run_mqtt, args=(store,), daemon=True, name="mqtt").start()
+
+
+def setup_push(store: Store, options: dict) -> Pusher | None:
+    """Ready to push the data folder to the `backup_repo` repository (its
+    run_forever is the push thread); None, logging why, when there's nothing to
+    push to or no history to push."""
+    repo = (options.get("backup_repo") or "").strip()
+    if not repo:
+        return None
+    if not (options.get("git_history", True) and store.is_git_repo()):
+        log("Copy on GitHub: backup_repo is set but git_history is off, so there's no history "
+            "to push. Turn git_history on to use it.")
+        return None
+    pusher = Pusher(store, repo, PRIVATE, log)
+    try:
+        pusher.setup()
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        log(f"Copy on GitHub: couldn't set up, so nothing will be pushed ({exc})")
+        return None
+    return pusher
 
 
 def use_timezone(tz: str | None) -> None:
@@ -207,6 +236,10 @@ def serve(app, port: int = PORT) -> None:
 def self_test() -> int:
     """Build a report that uses every printed feature and open every web page;
     0 if all of it works."""
+    missing = [tool for tool in ("ssh", "ssh-keygen") if not shutil.which(tool)]
+    if missing:
+        log(f"self-test failed: {' and '.join(missing)} not installed (needed for Copy on GitHub)")
+        return 1
     with tempfile.TemporaryDirectory() as tmp:
         store = Store(tmp)
         store.init()
@@ -253,8 +286,11 @@ def main() -> int:
     store = Store(DATA)
     prepare(store, options)
     from .web import create_app
-    app = create_app(DATA, allowed_peers={SUPERVISOR, "127.0.0.1"})
+    pusher = setup_push(store, options)
+    app = create_app(DATA, allowed_peers={SUPERVISOR, "127.0.0.1"}, pusher=pusher)
     threading.Thread(target=log_checks, args=(store,), daemon=True).start()
+    if pusher:  # after create_app, which upgrades the data if an update needs that
+        threading.Thread(target=pusher.run_forever, daemon=True, name="push").start()
     start_mqtt(store, options)
     log(f"web page on port {PORT}, open it from the Maintenance entry in the sidebar")
     serve(app)

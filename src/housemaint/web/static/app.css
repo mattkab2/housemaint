@@ -193,6 +193,11 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 .reportlist a { display: flex; justify-content: space-between; padding: 10px 18px; color: var(--ink); text-decoration: none;
   border-top: 1px solid var(--line); }
 .reportlist a[aria-current="true"] { background: var(--primary-soft); color: var(--on-primary-soft); }
+/* Copy on GitHub (Reports page): the key wraps rather than widening the page. */
+.copy-body { display: grid; gap: 10px; padding: 0 18px 16px; }
+.copy code { overflow-wrap: anywhere; }
+.copy textarea.key { min-height: 0; font: 12px/1.4 ui-monospace, monospace; overflow-wrap: anywhere; word-break: break-all; }
+.copy-error { color: var(--error); }
 .viewer { width: 100%; height: calc(100vh - 140px); border: 0; border-radius: 16px; background: var(--surface-low); }
 
 @media (max-width: 900px) {

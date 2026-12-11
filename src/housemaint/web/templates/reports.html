@@ -31,6 +31,25 @@
       </form>
       <p class="faint small" style="margin:8px 18px 16px">A paper aid: a checklist of every scheduled ongoing task due that season, then each one's sheet. It isn't stored.</p>
     </section>
+    {% if copy %}
+    <section class="list copy">
+      <header><h2>Copy on GitHub</h2></header>
+      <div class="copy-body">
+        <p class="small" style="margin:0"><span class="faint">Repository</span><br><code>{{ copy.repo }}</code></p>
+        <p class="small" style="margin:0"><span class="faint">Last pushed</span> {{ copy.last_success|stamp }}{% if copy.busy %} <span class="chip change">Pushing</span>{% endif %}</p>
+        {% if copy.last_error %}<p class="small copy-error" style="margin:0"><strong>Last try failed{% if copy.last_attempt %} ({{ copy.last_attempt|stamp }}){% endif %}:</strong> {{ copy.last_error }}</p>{% endif %}
+        <label class="field small">The add-on's deploy key (public half)
+          <textarea class="key" readonly rows="4" id="deploy-key">{{ copy.public_key }}</textarea></label>
+        <p class="faint small" style="margin:0">Once, on GitHub: the repository's Settings, Deploy keys, Add deploy key. Paste this key and tick <em>Allow write access</em>. The repository must be private and start empty.</p>
+        <form method="post" action="{{ url_for('push_now') }}" class="row">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button type="button" class="btn text small" data-copy="#deploy-key">Copy key</button>
+          <span class="grow"></span>
+          <button class="btn tonal small" {% if copy.busy %}disabled{% endif %}>Push now</button>
+        </form>
+      </div>
+    </section>
+    {% endif %}
   </div>
 
   <div style="display:grid;gap:16px;min-width:0">

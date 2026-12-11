@@ -7,6 +7,7 @@
       reports/2026-10-04.pdf   the issued report
       enclosures/Q003/...      files attached to items (permits, receipts, photos)
       enclosures/_removed/     enclosures taken off an item, kept just in case
+      export/status.json       each item's status, derived for other programs (export.py)
       .snapshots/              copies taken before a data upgrade (see migrate.py)
 
 Every write goes to a temporary file first and is then renamed into place,
@@ -255,12 +256,13 @@ class Store:
         """Is the data folder versioned?"""
         return (self.root / ".git").exists()
 
-    def _git(self, *args: str, check: bool = True) -> subprocess.CompletedProcess:
-        """Run git in the data folder."""
+    def _git(self, *args: str, check: bool = True, env: dict | None = None,
+             timeout: float = 120) -> subprocess.CompletedProcess:
+        """Run git in the data folder (with `env` added to the environment)."""
         if not shutil.which("git"):
             raise RuntimeError("git is not installed")
-        return subprocess.run(["git", "-C", str(self.root), *args], capture_output=True,
-                              text=True, check=check, timeout=120)
+        return subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True,
+                              check=check, timeout=timeout, env={**os.environ, **env} if env else None)
 
     def commit(self, message: str) -> bool:
         """Commit all changes in the data folder. Returns False when versioning is off."""

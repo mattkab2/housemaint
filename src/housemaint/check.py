@@ -2,6 +2,8 @@
 
 Run it after editing files by hand, and before every unattended report
 (`maint report` and `maint issue` run it first and stop if it finds errors).
+It looks at config.json, items/, reports/ and enclosures; export/ is derived
+(export.py) and left alone.
 """
 
 from __future__ import annotations

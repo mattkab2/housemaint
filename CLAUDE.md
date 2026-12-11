@@ -38,6 +38,8 @@ src/housemaint/
   cli.py       `maint` commands
   web/         Flask app, templates, static (app.css, app.js)
   ha.py, mqtt.py   consumable status to Home Assistant over MQTT (own minimal MQTT 3.1.1 client)
+  push.py      Copy on GitHub: daily push of the data folder with a deploy key (Pusher)
+  export.py    export/status.json, each item's derived status for readers of the copy
   addon.py     add-on start-up, Supervisor API, --self-test
 addon/         config.yaml, Dockerfile, requirements.txt (exact pins), DOCS.md, fetch_fonts.py
 tools/build_addon.py   assembles dist/housemaint/ (the add-on folder, source under app/)
@@ -117,7 +119,10 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
   Pi, included in HA backups. Don't switch to a GitHub add-on repository: the
   slug would change, giving a new empty data folder and breaking the QR links
   on every printed sheet (`qr_link` contains `local_housemaint`).
-- Options: `qr_link`, `sheets`, `enclosures`, `git_history`, `mqtt`.
+- Options: `qr_link`, `sheets`, `enclosures`, `git_history`, `mqtt`, `backup_repo`.
+- The add-on's private storage is `/data` (`addon.PRIVATE`): options.json,
+  mqtt_published.json, `ssh/` (deploy key, known_hosts) and backup_status.json.
+  Nothing secret or add-on-internal goes in the data folder, which is pushed.
 - MQTT: Mosquitto is installed and working; entity names like
   `sensor.housemaint_p_hvac02_remaining` are confirmed in the owner's HA. The
   add-on looks for the broker every minute until it finds one (start order
@@ -147,10 +152,35 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
   real data folder into tests, examples or docs.
 - `data/` is git-ignored (the CLI's default data folder).
 
+## Copy on GitHub (push.py, export.py)
+
+- The data folder is pushed to a **separate private repository** (the
+  `backup_repo` option), never the code repository. Everything in the folder
+  goes, with full history. The home wiki reads it there.
+- Once a day at about 03:00 (HA's time zone), plus at start-up if the last
+  success is over a day old, plus **Push now** on the Reports page (in the
+  background; never blocks the request). A scheduled push is skipped when HEAD
+  is what was pushed last.
+- `HEAD` goes to the remote's `main` (`<sha>:refs/heads/main`), whatever the
+  local branch. **Never force, pull or merge.** A rejected push is reported
+  ("create the repository again empty"), not resolved.
+- The **deploy key** is generated in `/data/ssh` (never the data folder) and
+  passed via `GIT_SSH_COMMAND` in the subprocess environment, not git config.
+  GitHub's host keys are pinned in `push.GITHUB_KNOWN_HOSTS`; other hosts are
+  trusted on first use. The private key is never logged or shown.
+- The data folder's lock is held only while `export.refresh` rewrites and
+  commits `export/status.json`, not during the push.
+- `export/status.json` is **the wiki's way in**: derived, never read back, so
+  no data-format bump; `maint check` ignores `export/`. It holds nothing that
+  changes daily, and is rewritten only when its content changes. Raise
+  `export.EXPORT_VERSION` if a field changes meaning or is removed; document
+  fields in addon/DOCS.md "Reading the data".
+
 ## Decisions already made
 
 - Links: one kind, "related", symmetric; shown in the panel and on sheets.
-- HA backups are enough; no off-Pi copy of the data needed.
+- HA backups are the backup; the GitHub copy (above) exists so other programs
+  can read the data, and happens to be off the Pi too.
 - Deferred: automation (scheduled issuing, notifications with the PDF,
   check-failure alerts, due/overdue count sensors, direct printing).
 - Decided against: schedules driven by usage (e.g. furnace run-hours).
