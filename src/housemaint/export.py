@@ -24,6 +24,9 @@ seasonal round: the season's last day); next_due is null for an as-needed task
 and while deferred. last_done is the last completion (P tasks: of a round, not
 counting skipped ones).
 
+A defect (category "D") is "open" or "closed" and also has "severity"
+(hazard, major or minor) and "source" (free text, possibly empty).
+
 A seasonal task whose consumables have their own seasons also lists "parts":
 [{"name", "part", "seasons", "last_replaced", "next_due"}], next_due being the
 last day of the season the part is next due in (null while deferred).
@@ -52,12 +55,14 @@ def item_status(item: Item, today: date, lead: int = 14) -> dict:
     """One item's entry in status.json."""
     s = replay(item, today, lead)
     status, since = s.closed or (s.pause and (s.pause.kind, s.pause.since)) or ("open", None)
+    if item.defect and status == "completed":
+        status = "closed"
     rnd = None if s.closed or status == "deferred" else s.round
     if item.recurring:
         done = [p.closed for p in s.done if not p.skipped]
         last_done = done[-1] if done else None
     else:
-        last_done = since if status == "completed" else None
+        last_done = since if status in ("completed", "closed") else None
     return {
         "id": item.id,
         "former_ids": [e.data["from"] for e in item.sorted_history()
@@ -72,6 +77,7 @@ def item_status(item: Item, today: date, lead: int = 14) -> dict:
         "last_done": _iso(last_done), "related": item.related, "consumables": item.consumables,
         **({"parts": [_part(item, s, c, status == "deferred") for c in item.consumables]}
            if item.part_seasons else {}),
+        **({"severity": item.severity, "source": item.source} if item.defect else {}),
     }
 
 

@@ -31,6 +31,17 @@
       </form>
       <p class="faint small" style="margin:8px 18px 16px">A paper aid: a checklist of every scheduled ongoing task due that season, then each one's sheet. It isn't stored.</p>
     </section>
+    <section class="list">
+      <header><h2>Defects report</h2></header>
+      <form action="{{ url_for('defects') }}" method="get" target="_blank" class="row" style="padding:0 18px">
+        <select name="enclosures" aria-label="Enclosures" class="grow">
+          <option value="none">No enclosures</option><option value="all">With enclosures</option>
+        </select>
+        <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="all" value="1">Closed too</label>
+        <button class="btn tonal small">Open PDF</button>
+      </form>
+      <p class="faint small" style="margin:8px 18px 16px">Every open defect, most serious first, then each one's sheet. Defects aren't on the biweekly report. It isn't stored.</p>
+    </section>
     {% if copy %}
     <section class="list copy">
       <header><h2>Copy on GitHub</h2></header>
@@ -61,7 +72,7 @@
     {% if rec.pdf %}<iframe class="viewer" src="{{ url_for('report_pdf', d=rec.date.isoformat()) }}" title="Report PDF"></iframe>
     {% else %}
     <p class="muted" style="margin:0">This report came from the old LibreOffice system, so there's no stored PDF. Here is its summary page as printed.</p>
-    {% for p, cat in CATEGORIES.items() %}
+    {% for p, cat in CATEGORIES.items() if cat.biweekly %}
     {% set rows = legacy_rows[p] %}
     <section class="list">
       <header><h2>{{ cat.name }}</h2><span class="faint">{{ rows|length }} listed</span></header>

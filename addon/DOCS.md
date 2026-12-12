@@ -227,7 +227,7 @@ What a program reading the GitHub copy can rely on. It's the branch `main`.
 
 ```
 config.json                each setting, and data_version
-items/<ID>.json            one file per item (R001, Q001, P-HVAC01, ...)
+items/<ID>.json            one file per item (R001, Q001, P-HVAC01, D001, ...)
 reports/<date>.json        one per report: notes box, issue time, rows printed
 reports/<date>.pdf         each issued report as printed
 enclosures/<ID>/<file>     files attached to an item; enclosures/_removed/ holds detached ones
@@ -235,7 +235,7 @@ export/status.json         each item's current status (the easy way in, below)
 ```
 
 **Check `data_version` first.** `config.json` carries `data_version`
-(currently 5). A reader should refuse a folder whose `data_version` is newer
+(currently 6). A reader should refuse a folder whose `data_version` is newer
 than the one it was written for: the format may have changed in a way it
 can't see. Older versions are upgraded by the add-on when it starts, so the
 copy is always at the add-on's version.
@@ -246,7 +246,7 @@ rules. It has nothing that changes from day to day, such as days remaining, so
 work those out from `next_due`.
 
 ```json
-{"export_version": 1, "data_version": 5,
+{"export_version": 1, "data_version": 6,
  "items": [{"id": "P-HVAC02", "former_ids": ["P002"], "category": "P",
             "type": "HVAC", "title": "Replace Furnace Filter", "origin": "2026-03-01",
             "status": "open", "status_since": null, "delayed_until": null,
@@ -258,7 +258,10 @@ work those out from `next_due`.
 
 - `status`: `open`, `completed`, `cancelled`, `deferred` (off the report until
   resumed) or `delayed` (until `delayed_until`); `status_since` is when that
-  happened. An ongoing (P) task stays `open` between rounds.
+  happened. An ongoing (P) task stays `open` between rounds. A defect
+  (`category` `D`) is `open` or `closed`.
+- `severity` (`hazard`, `major` or `minor`) and `source` (free text, may be
+  empty): defects only.
 - `round`, `round_status` (`scheduling`, `in_progress` or null) and `next_due`
   are for ongoing tasks: the current round and the day it's due by (for a
   seasonal task, the season's last day). `next_due` is null for an as-needed
@@ -279,7 +282,7 @@ work those out from `next_due`.
 `notice_days` when set), the text sections `comments`, `next_steps`,
 `procedure` and `reference`, `enclosures` (`title`, `file` under
 `enclosures/`, `added`), `consumables` and `related` (only when there are
-any), `log` (`date`, `entry`, `by`) and `history`: machine events (`date`,
+any), `severity` and `source` (defects only), `log` (`date`, `entry`, `by`) and `history`: machine events (`date`,
 `event`, and the event's own fields), such as `completed`, `deferred`,
 `renamed` or `renumbered`. Current status is not stored; it's worked out from
 the history, which is what `export/status.json` saves you doing.

@@ -1,0 +1,45 @@
+# Roadmap
+
+Done through 1.6.0: the core (data format, rules, LaTeX packet, CLI,
+checks, versioning), the web page, the Home Assistant add-on (installed
+from this repository), seasonal checklists, backdated reports, consumables
+over MQTT with per-part seasons and life, links between items, the phone
+layout, Markdown enclosures, the Copy on GitHub with `export/status.json`,
+defects (D items) with the Defects report, and made-up test data so the
+repository can be shared. Details are in
+[addon/CHANGELOG.md](../addon/CHANGELOG.md).
+
+## Next
+
+Nothing chosen. A maintainability pass (less code, comments current)
+follows each release.
+
+## Defects: decisions (2026-12-12)
+
+- IDs `D001`, ...; `severity` hazard, major or minor (required); `source`
+  free text (optional).
+- Never on the biweekly packet.
+- Closed simply (optional note) or reopened; not deferred, delayed or
+  cancelled. No tie to the R or Q item that fixes it.
+- A change of severity or source is an `updated` event.
+
+## Deferred
+
+- Automation: issue the report every other Sunday and send a notification
+  with the PDF; print directly.
+- Counts to Home Assistant: due, overdue and open-defect counts and the
+  `check` result over MQTT (2026-12-12: not needed now).
+- Bulk entry of defects from a list (an inspection report's findings). Add
+  when a long list actually arrives.
+
+## Decided against
+
+- Schedules driven by usage (e.g. furnace run-hours); data only flows out
+  to Home Assistant.
+- Backups beyond Home Assistant's own and the Copy on GitHub.
+- Converting existing R or Q items to defects (2026-12-12).
+- Tying a defect's closing to the R or Q item that fixes it (2026-12-12).
+- Tags (other systems' IDs on items, 2026-12-12): a reader that keeps its
+  own references to items (`related` lists in a home wiki) already links
+  them to devices and entities; storing the link twice adds code and a
+  data-format change for no new capability.

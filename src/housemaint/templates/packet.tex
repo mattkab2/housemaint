@@ -1,7 +1,7 @@
 <# Biweekly packet: landscape summary page(s), then one portrait sheet per item,
    each followed by any enclosures added during the period. The seasonal
-   checklist uses the same template: a portrait checklist cover instead of the
-   summary pages, then the sheets.
+   checklist and the Defects report use the same template: a portrait cover
+   (a table of what follows) instead of the summary pages, then the sheets.
    Jinja delimiters are changed so they don't clash with LaTeX braces:
    double angle brackets for values, angle-percent for blocks, angle-hash for comments.
    Text values arrive already escaped for LaTeX. #>
@@ -151,22 +151,22 @@ Item & Title & Evolution & << t.last_column >>\\
 <% endfor %>
 
 %% ---------------------------------------------------------------- sheets
-<% if sheets or checklist %>
+<% if sheets or cover %>
 \newgeometry{left=0.5in,right=0.5in,top=0.5in,bottom=0.85in,footskip=0.4in}
 \pagestyle{sheet}
 <% endif %>
-<% if checklist %>
-\renewcommand{\sheetfoot}{\textbf{<< checklist.season >>}\enspace checklist\hfill As of << date >>\enspace\textbullet\enspace Page \thepage\ of \pageref{checklistend}}
+<% if cover %>
+\renewcommand{\sheetfoot}{<< cover.foot >>\hfill As of << date >>\enspace\textbullet\enspace Page \thepage\ of \pageref{coverend}}
 \rmfamily\normalsize\compactlists\raggedright
-\titlebar{Seasonal Maintenance Checklist}
+\titlebar{<< cover.titlebar >>}
 \vspace{18pt}
-{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{<< checklist.season >>}\hfill << checklist.dates >>\hspace{3pt}}\par
+{\fontsize{16}{19}\selectfont\hspace{3pt}\textbf{<< cover.heading >>}\hfill << cover.right >>\hspace{3pt}}\par
 \vspace{8pt}
-{\small\hspace{3pt}Every scheduled ongoing task due this season, as of << date >>; its tracking sheet follows.
-<% if not checklist.rows_filled %>\par\hspace{3pt}\textit{Nothing is scheduled for this season.}<% endif %>}\par
+{\small\hspace{3pt}<< cover.blurb >>
+<% if not cover.rows_filled %>\par\hspace{3pt}\textit{<< cover.empty >>}<% endif %>}\par
 \vspace{2pt}
-<< sheet_table("|c|L{0.75in}|L{\\dimexpr\\linewidth-0.5in-0.3in-0.75in-0.8in-0.85in-0.7in-12\\tabcolsep-7\\arrayrulewidth\\relax}|L{0.8in}|L{0.85in}|L{0.7in}|", " & Item & Title & Due & Date done & Initials", checklist.rows, 6, "1.7") >>
-\par\label{checklistend}
+<< sheet_table(cover.spec, cover.header, cover.rows, cover.ncols, cover.stretch) >>
+\par\label{coverend}
 <% endif %>
 <% for s in sheets %>
 \clearpage

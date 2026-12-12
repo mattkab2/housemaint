@@ -1,0 +1,43 @@
+{
+  "id": "R008",
+  "title": "Fix Running Faucet",
+  "origin": "2026-04-17",
+  "schedule": null,
+  "comments": "The bathroom faucet drips after it's shut off. The cartridge is worn.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-04-17",
+      "entry": "Bathroom faucet keeps running after it's shut"
+    },
+    {
+      "date": "2026-05-29",
+      "entry": "Cartridge part number found"
+    },
+    {
+      "date": "2026-06-20",
+      "entry": "Cartridge replaced"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-05-29",
+      "event": "created",
+      "note": "First listed on the 05/29/2026 summary"
+    },
+    {
+      "date": "2026-05-29",
+      "event": "imported",
+      "evolution": "Supplies",
+      "note": "Carried over from the 05/29/2026 LibreOffice summary"
+    },
+    {
+      "date": "2026-06-20",
+      "event": "completed",
+      "note": "Date of the last log entry on the item's sheet in the old system"
+    }
+  ]
+}

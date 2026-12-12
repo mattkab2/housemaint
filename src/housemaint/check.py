@@ -51,7 +51,9 @@ def _item_problems(store: Store, item: Item, soon: date) -> list[Problem]:
         if not entry.entry.strip():
             err(f"empty log entry on {entry.date}")
     for e in item.history:
-        if e.event == "status" and not item.recurring:
+        if item.defect and e.event in ("cancelled", "deferred", "delayed", "resumed"):
+            err(f"{e.event} event on {e.date}: a defect is only closed (completed) or reopened")
+        elif e.event == "status" and not item.recurring:
             err("status events only apply to ongoing (P) items")
         elif e.event == "status" and e.data.get("status") not in CYCLE_STATUSES:
             err(f"unknown status {e.data.get('status')!r} on {e.date}")

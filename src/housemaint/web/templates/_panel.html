@@ -19,9 +19,14 @@
       {% elif idle %}<dt>This round</dt><dd><span class="muted">None open until it's needed</span></dd>{% endif %}
       {% if s.done %}<dt>Last done</dt><dd>{{ s.done[-1].closed|long }}{% if s.done[-1].skipped %} (skipped){% endif %}</dd>{% endif %}
       {% endif %}
+      {% if it.defect %}
+      <dt>Severity</dt><dd>{{ SEVERITIES[it.severity] }}{% if it.source %} <span class="muted">· {{ it.source }}</span>{% endif %}
+        <button class="iconbtn" style="width:24px;height:24px;vertical-align:middle" data-open="#defect-dialog" aria-label="Change severity and source"><svg class="i" style="width:15px;height:15px"><use href="#i-edit"/></svg></button></dd>
+      {% else %}
       <dt>Next report</dt><dd>{% if panel.row %}{{ evolution(panel.row.evolution, panel.row.overdue) }}{% else %}<span class="muted">Not listed</span>{% endif %}</dd>
+      {% endif %}
       {% if panel.pause %}<dt>Paused</dt><dd>{{ 'Delayed until ' ~ panel.pause.until|long if panel.pause.kind == 'delayed' else 'Deferred since ' ~ panel.pause.since|long }}</dd>{% endif %}
-      {% if s.closed %}<dt>Closed</dt><dd>{{ s.closed[0]|capitalize }} {{ s.closed[1]|long }}</dd>{% endif %}
+      {% if s.closed %}<dt>Closed</dt><dd>{{ it.closed_word(s.closed[0]) }} {{ s.closed[1]|long }}</dd>{% endif %}
       {% if panel.related %}<dt>Related</dt>
       <dd class="related">{% for o in panel.related %}
         <span class="rel"><a href="{{ panel.item_url(o.id) }}">{{ tag(o) }}<span>{{ o.title }}</span></a>
@@ -34,6 +39,8 @@
     <div class="row">
       {% if s.closed %}
         <button class="btn tonal small" data-event="reopen">Reopen</button>
+      {% elif it.defect %}
+        <button class="btn tonal small" data-event="close">Close defect</button>
       {% elif panel.pause %}
         <button class="btn tonal small" data-event="resume">Resume</button>
         <button class="btn small" data-event="complete">Complete</button>
@@ -62,7 +69,7 @@
           {% endif %}
           {% if it.recurring and s.done and not s.closed %}<button class="btn text small" data-event="reopen">Reopen last round</button>{% endif %}
           {% if it.recurring and it.consumables and not s.closed %}<button class="btn text small" data-open="#replace-dialog">Record a replacement</button>{% endif %}
-          {% if not s.closed %}<button class="btn text small danger" data-event="cancel">Cancel item</button>{% endif %}
+          {% if not s.closed and not it.defect %}<button class="btn text small danger" data-event="cancel">Cancel item</button>{% endif %}
           <button class="btn text small" data-open="#link-dialog">Link to another item</button>
           <button class="btn text small" data-open="#rename-dialog">Rename</button>
         </div>
@@ -231,12 +238,24 @@
   </form>
 </dialog>
 
+{% if it.defect %}
+<dialog id="defect-dialog" aria-labelledby="defect-title">
+  <h2 id="defect-title">{{ it.id }}: severity and source</h2>
+  <form method="post" action="{{ url_for('defect', item_id=it.id) }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <label class="field">Severity<select name="severity">{% for key, label in SEVERITIES.items() %}<option value="{{ key }}" {{ 'selected' if key == it.severity }}>{{ label }}</option>{% endfor %}</select></label>
+    <label class="field">Source <span class="faint">(how it was found; optional)</span><input type="text" name="source" value="{{ it.source }}"></label>
+    <div class="actions"><button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Save</button></div>
+  </form>
+</dialog>
+{% endif %}
+
 <dialog id="rename-dialog" aria-labelledby="rename-title">
   <h2 id="rename-title">Rename {{ it.id }}</h2>
   <form method="post" action="{{ url_for('rename', item_id=it.id) }}">
     <input type="hidden" name="next" value="{{ request.full_path }}">
     <label class="field">Title<input type="text" name="title" value="{{ it.title }}" required></label>
-    <p class="faint small" style="margin:0">Shows as Renamed on the next report.</p>
+    {% if not it.defect %}<p class="faint small" style="margin:0">Shows as Renamed on the next report.</p>{% endif %}
     <div class="actions"><button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Rename</button></div>
   </form>
 </dialog>

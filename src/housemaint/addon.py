@@ -45,7 +45,7 @@ from pathlib import Path
 from .check import run_checks
 from .model import Item
 from .push import Pusher
-from .render import build_checklist, compile_pdf, render_pdf
+from .render import build_checklist, build_defects, compile_pdf, render_pdf
 from .schedule import Seasonal
 from .store import Store
 
@@ -260,7 +260,7 @@ def serve(app, port: int = PORT) -> None:
 
 
 def self_test() -> int:
-    """Build a report that uses every printed feature and open every web page;
+    """Build a report, checklists and the Defects report using every printed feature, open every web page;
     0 if all of it works."""
     missing = [tool for tool in ("ssh", "ssh-keygen") if not shutil.which(tool)]
     if missing:
@@ -278,8 +278,10 @@ def self_test() -> int:
         task.set_consumables("Furnace filter: 16x25x1 MERV 8 & #2", d)
         item.link(task.id, d)                         # the Related line
         task.link(item.id, d)
+        defect = Item("D001", "Defect & #1", origin=d, severity="hazard", source="Inspection 50%")
         store.save(item)
         store.save(task)
+        store.save(defect)
         sample, warnings = render_pdf(store, d)       # landscape summary, sheets, QR codes
         store.add_enclosure(item, "sample.pdf", sample, "Sample", d)
         store.add_enclosure(item, "notes.md", b"# Notes\n\n- [ ] **Task** & 50%\n\n| A | B |\n|---|---|\n| 1 | 2 |\n"
@@ -288,12 +290,14 @@ def self_test() -> int:
         pdf, more = render_pdf(store, d)              # ... plus enclosures (pdfpages; LuaLaTeX's markdown)
         checklists = [compile_pdf(build_checklist(store, season, d).source)   # with and without tasks
                       for season in ("spring", "summer", "fall", "winter")]
+        defects = build_defects(store, d, include_closed=True, enclosures="all")
+        checklists.append(compile_pdf(defects.source, defects.attachments))
         if warnings or more or not all(p.startswith(b"%PDF") for p in [pdf, *checklists]):
             log(f"self-test failed: {warnings + more}")
             return 1
         from .web import create_app
         client = create_app(tmp).test_client()
-        for url in ("/", "/?item=R001&tab=history", "/items", "/schedules", "/reports",
+        for url in ("/", "/?item=R001&tab=history", "/?item=D001", "/items", "/schedules", "/reports",
                     "/static/app.css", "/static/app.js", "/item/R001", "/healthz"):
             with client.get(url) as resp:
                 if resp.status_code not in (200, 302):

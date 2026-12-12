@@ -312,7 +312,7 @@ class ExportTests(unittest.TestCase):
 
     def test_matches_replay_for_the_fixture_house(self):
         doc = json.loads(export.status_json(self.store, self.TODAY))
-        self.assertEqual((doc["export_version"], doc["data_version"]), (1, 5))
+        self.assertEqual((doc["export_version"], doc["data_version"]), (1, 6))
         entries = {e["id"]: e for e in doc["items"]}
         self.assertEqual(list(entries), [i.id for i in self.store.items()])
         for item in self.store.items():

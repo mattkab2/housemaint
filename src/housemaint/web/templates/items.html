@@ -7,7 +7,7 @@
   <span class="faint">{{ rows|length }} item{{ 's' if rows|length != 1 }}</span>
 </div>
 <div class="row">
-  {% for value, label in (('', 'All'), ('R', 'Repairs'), ('Q', 'Improvements'), ('P', 'Recurring')) %}
+  {% for value, label in (('', 'All'), ('R', 'Repairs'), ('Q', 'Improvements'), ('P', 'Recurring'), ('D', 'Defects')) %}
   <a class="chip {{ 'change' if cat == value }}" style="text-decoration:none" href="{{ url_for('items', q=q or None, cat=value or None, state=state or None) }}">{{ label }}</a>
   {% endfor %}
   <span style="width:12px"></span>
@@ -25,9 +25,9 @@
     <tr class="link{{ ' selected' if panel and panel.item.id == r.item.id }}" data-href="{{ href }}">
       <td>{{ tag(r.item) }}</td>
       <td class="title"><a class="rowlink" href="{{ href }}">{{ r.item.title }}</a></td>
-      <td>{% if r.state == 'closed' %}<span class="chip">{{ r.s.closed[0]|capitalize }} {{ r.s.closed[1]|short }}</span>
+      <td>{% if r.state == 'closed' %}<span class="chip">{{ r.item.closed_word(r.s.closed[0]) }} {{ r.s.closed[1]|short }}</span>
           {% elif r.state == 'paused' %}<span class="chip">{{ r.s.pause.kind|capitalize }}</span>
-          {% else %}<span class="chip quiet">Open</span>{% endif %}</td>
+          {% else %}<span class="chip quiet">Open</span>{% endif %}{% if r.item.defect %} <span class="chip{{ ' warn' if r.item.severity == 'hazard' }}">{{ SEVERITIES[r.item.severity] }}</span>{% endif %}</td>
       <td class="muted">{{ r.item.origin|short }}</td>
       <td class="muted">{{ r.last|short }}</td>
     </tr>

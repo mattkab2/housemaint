@@ -102,7 +102,7 @@ class RecurringEngineTests(unittest.TestCase):
 class LayoutTests(unittest.TestCase):
     def sections(self):
         mins = {"R": 15, "Q": 11, "P": 13}
-        return {p: Section(c, min_rows=mins[p]) for p, c in CATEGORIES.items()}
+        return {p: Section(c, min_rows=mins[p]) for p, c in CATEGORIES.items() if c.biweekly}
 
     def cells(self, nr, nq, np_):
         mk = lambda p, n: [[f"{p}{i:03d}", "t", "e", "x"] for i in range(n)]

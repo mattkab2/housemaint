@@ -19,10 +19,17 @@ from . import __version__, actions
 from .actions import EVENT_VERBS
 from .check import run_checks
 from .dates import long, parse_date, short
-from .engine import build_summary, replay
+from .engine import build_summary, defect_rows, replay
 from .migrate import DATA_VERSION, migrate
-from .model import CATEGORIES, TEXT_FIELDS, category_prefix
-from .render import ENCLOSURE_MODES, LatexError, build_packet, render_pdf
+from .model import CATEGORIES, SEVERITIES, TEXT_FIELDS, category_prefix
+from .render import (
+    ENCLOSURE_MODES,
+    LatexError,
+    build_defects,
+    build_packet,
+    compile_pdf,
+    render_pdf,
+)
 from .schedule import describe_days, parse_cli, parse_days
 from .store import LockError, Store
 
@@ -31,6 +38,7 @@ FIELDS = {name.replace("_", "-"): name for name in TEXT_FIELDS}
 
 EVENT_HELP = {
     "complete": "mark an item (or a P item's round) complete",
+    "close": "close a defect (D item)",
     "cancel": "withdraw an item without completing it",
     "reopen": "undo the last complete, cancel or skip",
     "skip": "close a P item's current round without doing it",
@@ -59,13 +67,15 @@ def _schedule(a: argparse.Namespace):
 
 # ---------------------------------------------------------------- reading
 def cmd_list(store: Store, a) -> int:
-    """Print what a report will list, and what's off the report."""
+    """Print what a report will list, what's off the report, and the open defects."""
     d = _report_date(store, a.date)
     summary = build_summary(store, d)
     rows = {r.item.id: r for r in summary.rows()}
     print(f"Report {long(d)}  (changes after {short(summary.window_start)})")
     items = store.items()
     for prefix, cat in CATEGORIES.items():
+        if not cat.biweekly:
+            continue
         print(f"\n{cat.name}")
         for item in items:
             row = rows.get(item.id)
@@ -79,6 +89,10 @@ def cmd_list(store: Store, a) -> int:
         for item, p in summary.paused:
             when = f"until {long(p.until)}" if p.until else "until resumed"
             print(f"  {item.id:<8}  {item.title:<36.36} {p.kind} {short(p.since)}, {when}")
+    if defects := defect_rows(store, date.today()):
+        print("\nOpen defects (not on the report; `maint defects` prints them)")
+        for r in defects:
+            print(f"  {r.item.id:<8}  {r.item.title:<36.36} {SEVERITIES[r.item.severity]:<13} {r.item.source}".rstrip())
     return 0
 
 
@@ -90,6 +104,10 @@ def cmd_show(store: Store, a) -> int:
     print(f"{item.id}  {item.title}  ({item.category.name})")
     if item.origin:
         print(f"Origin: {long(item.origin)}")
+    if item.defect:
+        print(f"Severity: {SEVERITIES[item.severity]}" + (f"   Source: {item.source}" if item.source else ""))
+    if s.closed:
+        print(f"{item.closed_word(s.closed[0])}: {long(s.closed[1])}")
     if pause:
         print(f"Off the report: {pause.kind} on {short(pause.since)}"
               + (f" until {long(pause.until)}" if pause.until else " until resumed"))
@@ -159,8 +177,18 @@ def cmd_new(store: Store, a) -> int:
     item = actions.create_item(store, a.category, a.title, _date(a.origin),
                                _schedule(a) if recurring else None,
                                parse_date(a.last_done) if a.last_done else None, a.log or "",
-                               by=BY, type_code=a.type or "")
+                               by=BY, type_code=a.type or "", severity=a.severity or "",
+                               source=a.source or "")
     print(f"Created {item.id}: {item.title}")
+    return 0
+
+
+def cmd_defect(store: Store, a) -> int:
+    """Change a defect's severity or source."""
+    item = store.get(a.id)
+    item = actions.set_defect(store, item.id, a.severity or item.severity,
+                              item.source if a.source is None else a.source, _date(a.date), by=BY)
+    print(f"{item.id}: {SEVERITIES[item.severity]}" + (f", source: {item.source}" if item.source else ""))
     return 0
 
 
@@ -322,6 +350,19 @@ def cmd_report(store: Store, a) -> int:
     return 0
 
 
+def cmd_defects(store: Store, a) -> int:
+    """Print the Defects report (PDF or .tex): every open defect, then each one's sheet."""
+    today = date.today()
+    packet = build_defects(store, today, a.all, a.enclosures)
+    out = Path(a.out or f"defects-{today.isoformat()}.{'tex' if a.tex else 'pdf'}")
+    if a.tex:
+        out.write_text(packet.source, encoding="utf-8")
+    else:
+        out.write_bytes(compile_pdf(packet.source, packet.attachments))
+    print(f"Wrote {out}")
+    return 0
+
+
 def cmd_issue(store: Store, a) -> int:
     """Render a report, store its PDF and record it as issued."""
     d = _report_date(store, a.date)
@@ -398,15 +439,20 @@ def build_parser() -> argparse.ArgumentParser:
         report_date, ("--all", _flag("include items not on the report")))
     add("show", cmd_show, "show one item in full", "id")
     add("new", cmd_new, "create an item with the next free ID",
-        ("category", {"help": "R/corrective, Q/proactive or P/ongoing"}), "title",
+        ("category", {"help": "R/corrective, Q/proactive, P/ongoing or D/defect"}), "title",
         ("--origin", {"help": "origin date (default today)"}),
-        ("--log", {"help": 'first log entry, dated the origin (R/Q items: "Item created" if not given)'}),
+        ("--log", {"help": 'first log entry, dated the origin (R/Q/D items: "Item created" if not given)'}),
+        ("--severity", {"choices": list(SEVERITIES), "help": "D items (required): how serious it is"}),
+        ("--source", {"help": 'D items: how it was found, e.g. "Home inspection 05/2026"'}),
         ("--last-done", {"help": "P items: when it was last done, if before tracking started"}),
         ("--type", {"help": "P items: the type, e.g. HVAC (see config.json's ongoing_types)"}),
         schedule=True)
     add("consumables", cmd_consumables, "set what a P item replaces each time (reported to Home Assistant)",
         "id", ("lines", {"nargs": "*", "help": 'e.g. "Furnace filter: 16x25x1 MERV 8", or "Water panel: #12 @ Fall" '
                                                "for a part due only in some seasons; none clears them"}), when)
+    add("defect", cmd_defect, "change a defect's severity or source",
+        "id", ("--severity", {"choices": list(SEVERITIES)}), ("--source", {"help": "new source (\"\" clears it)"}),
+        when)
     add("retype", cmd_retype, "move a P item to another type; it gets a new ID",
         "id", ("type", {"help": "e.g. PLMB"}), when)
     add("link", cmd_link, "link two related items (each lists the other)",
@@ -447,6 +493,12 @@ def build_parser() -> argparse.ArgumentParser:
         ("text", {"help": "start with two spaces and '- ' for a sub-bullet"}),
         ("--report", {"help": "report date (default: next on the cadence)"}))
     add("report", cmd_report, "render a report without recording it", *report_opts,
+        ("--out", {"help": "output file"}), ("--tex", _flag("write the .tex source instead of a PDF")))
+    add("defects", cmd_defects, "print the Defects report: every open defect, most serious first, "
+        "then each one's sheet (not stored)",
+        ("--all", _flag("include closed defects")),
+        ("--enclosures", {"choices": ["none", "all"], "default": "none",
+                          "help": "print each defect's enclosures behind its sheet (default none)"}),
         ("--out", {"help": "output file"}), ("--tex", _flag("write the .tex source instead of a PDF")))
     add("issue", cmd_issue, "render and record a report; it becomes the baseline for the next one",
         *report_opts, ("--force", _flag("re-issue a report")))
