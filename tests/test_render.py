@@ -94,8 +94,8 @@ class CompileTests(unittest.TestCase):
     def _pages(self, pdf: bytes) -> int:
         path = self.tmp / "count.pdf"
         path.write_bytes(pdf)
-        out = subprocess.run(["pdfinfo", str(path)], capture_output=True, text=True).stdout
-        return int(re.search(r"^Pages:\s+(\d+)", out, re.M).group(1))
+        out = subprocess.run(["pdfinfo", str(path)], capture_output=True, text=True, check=True).stdout
+        return int(re.search(r"^Pages:\s+(\d+)", out, re.MULTILINE).group(1))
 
     def test_old_enclosure_setting_still_counts(self):
         self.assertEqual(self.store.config()["enclosures"], "new")
@@ -107,7 +107,7 @@ class CompileTests(unittest.TestCase):
         self.assertNotIn("print_new_enclosures", self.store.config())
 
     @unittest.skipUnless(shutil.which("lualatex") and shutil.which("kpsewhich") and subprocess.run(
-        ["kpsewhich", "markdown.sty"], capture_output=True).stdout, "lualatex or the markdown package not installed")
+        ["kpsewhich", "markdown.sty"], capture_output=True, check=False).stdout, "lualatex or the markdown package not installed")
     def test_markdown_enclosure_is_rendered_behind_the_sheet(self):
         it = Item(id="R001", title="Water heater", origin=date(2026, 9, 1))
         md = ("# Flush\n\nDrain **2 gallons**; 100% of the 1/2\" fittings & $5 parts_list.\n\n"

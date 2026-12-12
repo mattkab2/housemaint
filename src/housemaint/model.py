@@ -158,7 +158,7 @@ class LogEntry:
         return {**d, "by": self.by} if self.by else d
 
     @classmethod
-    def from_dict(cls, d: dict) -> "LogEntry":
+    def from_dict(cls, d: dict) -> LogEntry:
         """Inverse of to_dict."""
         return cls(from_iso(d["date"]), d["entry"], d.get("by"))
 
@@ -180,7 +180,7 @@ class Event:
         return {"date": to_iso(self.date), "event": self.event, **self.data}
 
     @classmethod
-    def from_dict(cls, d: dict) -> "Event":
+    def from_dict(cls, d: dict) -> Event:
         """Inverse of to_dict."""
         rest = {k: v for k, v in d.items() if k not in ("date", "event")}
         return cls(from_iso(d["date"]), d["event"], rest)
@@ -198,7 +198,7 @@ class Enclosure:
         return {"title": self.title, "file": self.file, "added": to_iso(self.added)}
 
     @classmethod
-    def from_dict(cls, d: dict) -> "Enclosure":
+    def from_dict(cls, d: dict) -> Enclosure:
         """Inverse of to_dict."""
         return cls(d["title"], d["file"], from_iso(d.get("added")))
 
@@ -504,7 +504,7 @@ class Item:
         }
 
     @classmethod
-    def from_dict(cls, d: dict) -> "Item":
+    def from_dict(cls, d: dict) -> Item:
         """Inverse of to_dict; missing optional fields get their defaults."""
         return cls(
             id=d["id"],

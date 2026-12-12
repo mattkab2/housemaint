@@ -113,12 +113,12 @@ class AddonTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SUPERVISOR_TOKEN": "t"}):
             body = io.BytesIO(b'{"result": "error", "message": "Service not enabled"}')
             err = urllib.error.HTTPError("http://supervisor/services/mqtt", 400, "Bad Request", {}, body)
-            with mock.patch.object(addon.urllib.request, "urlopen", side_effect=err):
-                with self.assertRaisesRegex(addon.SupervisorError, "400: Service not enabled"):
-                    addon.supervisor("/services/mqtt")
-            with mock.patch.object(addon.urllib.request, "urlopen", side_effect=OSError("no route")):
-                with self.assertRaisesRegex(addon.SupervisorError, "couldn't reach the Supervisor"):
-                    addon.supervisor("/services/mqtt")
+            with (mock.patch.object(addon.urllib.request, "urlopen", side_effect=err),
+                  self.assertRaisesRegex(addon.SupervisorError, "400: Service not enabled")):
+                addon.supervisor("/services/mqtt")
+            with (mock.patch.object(addon.urllib.request, "urlopen", side_effect=OSError("no route")),
+                  self.assertRaisesRegex(addon.SupervisorError, "couldn't reach the Supervisor")):
+                addon.supervisor("/services/mqtt")
             with mock.patch.object(addon.urllib.request, "urlopen", side_effect=OSError("no route")):
                 self.assertIsNone(addon.ha_timezone())                  # logged, not raised
 
@@ -210,12 +210,12 @@ class IngressTests(unittest.TestCase):
 class PackagingTests(unittest.TestCase):
     def test_addon_version_matches_program(self):
         config = (ROOT / "addon" / "config.yaml").read_text(encoding="utf-8")
-        self.assertEqual(re.search(r'^version: "([^"]+)"', config, re.M)[1], __version__)
+        self.assertEqual(re.search(r'^version: "([^"]+)"', config, re.MULTILINE)[1], __version__)
 
     def test_dockerfile_builds_the_release_with_pinned_parts(self):
         dockerfile = (ROOT / "addon" / "Dockerfile").read_text(encoding="utf-8")
         self.assertRegex(dockerfile, r"FROM \S+:\S+")                       # a pinned base image
-        self.assertEqual(re.search(r"^ARG BUILD_VERSION=(\S+)$", dockerfile, re.M)[1], __version__)
+        self.assertEqual(re.search(r"^ARG BUILD_VERSION=(\S+)$", dockerfile, re.MULTILINE)[1], __version__)
         self.assertIn('--branch "v${BUILD_VERSION}"', dockerfile)          # the tagged release
         self.assertIn("--self-test", dockerfile)
         for line in (ROOT / "addon" / "requirements.txt").read_text().splitlines():

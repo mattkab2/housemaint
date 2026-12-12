@@ -71,7 +71,7 @@ class LinkTests(unittest.TestCase):
 
     def test_links_follow_a_renumbered_task(self):
         actions.link(self.store, "R004", "P-EXTR01", D)
-        task, old = actions.retype(self.store, "P-EXTR01", "PLMB", D)
+        task, _ = actions.retype(self.store, "P-EXTR01", "PLMB", D)
         self.assertEqual(task.id, "P-PLMB01")
         self.assertEqual(self.store.get("R004").related, ["P-PLMB01"])
         self.assertEqual(task.related, ["R004"])

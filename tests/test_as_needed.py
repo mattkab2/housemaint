@@ -4,6 +4,7 @@ import shutil
 import tempfile
 import unittest
 from datetime import date
+from itertools import pairwise
 from pathlib import Path
 
 from housemaint import actions
@@ -17,7 +18,7 @@ D = date
 
 def windows(*ends):
     """Report windows (start, end] for consecutive report dates."""
-    return list(zip(ends, ends[1:]))
+    return list(pairwise(ends))
 
 
 def painting(**events) -> Item:

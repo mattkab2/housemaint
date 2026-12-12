@@ -2,7 +2,6 @@
 a local bare repository stands in for GitHub."""
 
 import json
-import os
 import shutil
 import subprocess
 import tempfile

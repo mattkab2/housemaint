@@ -38,9 +38,9 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import Callable
 
 from .check import run_checks
 from .model import Item
@@ -282,8 +282,8 @@ def self_test() -> int:
         store.save(task)
         sample, warnings = render_pdf(store, d)       # landscape summary, sheets, QR codes
         store.add_enclosure(item, "sample.pdf", sample, "Sample", d)
-        store.add_enclosure(item, "notes.md", "# Notes\n\n- [ ] **Task** & 50%\n\n| A | B |\n|---|---|\n| 1 | 2 |\n"
-                            "\n```\ncode\n```\n".encode(), "Sample notes", d)
+        store.add_enclosure(item, "notes.md", b"# Notes\n\n- [ ] **Task** & 50%\n\n| A | B |\n|---|---|\n| 1 | 2 |\n"
+                            b"\n```\ncode\n```\n", "Sample notes", d)
         store.save(item)
         pdf, more = render_pdf(store, d)              # ... plus enclosures (pdfpages; LuaLaTeX's markdown)
         checklists = [compile_pdf(build_checklist(store, season, d).source)   # with and without tasks

@@ -7,9 +7,10 @@ change; it is stamped on every log entry and history event the change adds.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from .engine import build_summary, due_parts, pause_at, replay
 from .model import Enclosure, Item, category_prefix, normalize_status

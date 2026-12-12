@@ -25,9 +25,9 @@ import select
 import socket
 import struct
 import time
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import Callable
 
 from . import ha
 from .store import Store

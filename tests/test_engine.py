@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from typing import ClassVar
 
 from housemaint.engine import build_summary, evaluate
 from housemaint.migrate import migrate
@@ -10,7 +11,6 @@ from housemaint.model import Item
 from housemaint.schedule import Seasonal
 from housemaint.seasons import Occurrence, first_scheduled, season_of
 from housemaint.store import ReportRecord, Store
-
 
 
 class SeasonTests(unittest.TestCase):
@@ -145,7 +145,7 @@ class ImportedDataTests(unittest.TestCase):
     LibreOffice summaries (05/29-10/04/2026). Ongoing tasks have new IDs now
     (P002 -> P-HVAC01) and sort by type; the old IDs still find them."""
 
-    EXPECTED = {
+    EXPECTED: ClassVar = {
         "R": [("R002", "Completed"), ("R004", "Completed"), ("R005", "Completed"),
               ("R006", "Renamed"), ("R009", "Updated"), ("R010", "Updated"),
               ("R011", "Updated"), ("R012", "Completed"), ("R013", "Completed"),

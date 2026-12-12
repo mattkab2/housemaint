@@ -67,7 +67,7 @@ class ActionTests(unittest.TestCase):
 
     def test_enclose_from_bytes(self):
         actions.create_item(self.store, "R", "Deck", date(2026, 9, 1), today=date(2026, 9, 1))
-        it, enc = actions.enclose(self.store, "R001", "../receipt.pdf", b"%PDF-1.4", "", date(2026, 10, 1))
+        _, enc = actions.enclose(self.store, "R001", "../receipt.pdf", b"%PDF-1.4", "", date(2026, 10, 1))
         self.assertEqual(enc.file, "R001/receipt.pdf")
         self.assertEqual(enc.title, "receipt")
         self.assertTrue((self.store.enclosures_dir / "R001" / "receipt.pdf").exists())

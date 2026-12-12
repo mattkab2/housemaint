@@ -61,10 +61,10 @@ old summary is reproduced exactly.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from itertools import islice
-from typing import Iterator
 
 from .dates import from_iso
 from .model import CATEGORIES, CYCLE_STATUSES, Category, Item

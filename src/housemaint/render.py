@@ -288,7 +288,7 @@ def _run_latex(engine: str, work: Path, job: str, source: str, env: dict | None 
     for _ in range(3):
         proc = subprocess.run([exe, "-interaction=nonstopmode", "-halt-on-error", f"{job}.tex"],
                               cwd=work, capture_output=True, text=True, errors="replace", timeout=300,
-                              env={**os.environ, **(env or {})})
+                              env={**os.environ, **(env or {})}, check=False)  # returncode read below
         log = log_path.read_text(errors="replace") if log_path.exists() else proc.stdout
         if proc.returncode != 0 or not pdf.exists():
             lines = log.splitlines()

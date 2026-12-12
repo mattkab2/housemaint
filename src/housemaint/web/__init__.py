@@ -17,21 +17,46 @@ import io
 import os
 import re
 from datetime import date, datetime
-from urllib.parse import parse_qsl, urlencode
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlencode
 
-from flask import (Flask, abort, flash, g, redirect, render_template, request, send_file,
-                   url_for)
+from flask import (
+    Flask,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
 from werkzeug.wrappers import Response
 
 from .. import __version__, actions
 from ..dates import long, parse_date, short
-from ..engine import build_summary, due_parts, evaluate, pause_at, replay, upcoming, window
+from ..engine import (
+    build_summary,
+    due_parts,
+    evaluate,
+    pause_at,
+    replay,
+    upcoming,
+    window,
+)
 from ..migrate import DATA_VERSION, migrate
 from ..model import CATEGORIES, CYCLE_STATUSES, TEXT_FIELDS, Item
 from ..render import PRINTABLE, LatexError, build_checklist, compile_pdf, render_pdf
-from ..schedule import UNITS, Annual, AsNeeded, Interval, Schedule, Seasonal, describe_days
+from ..schedule import (
+    UNITS,
+    Annual,
+    AsNeeded,
+    Interval,
+    Schedule,
+    Seasonal,
+    describe_days,
+)
 from ..seasons import CODES, NAMES, ORDER, next_occurrence
 from ..store import LockError, Store
 

@@ -28,11 +28,12 @@ import socket
 import subprocess
 import tempfile
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from .dates import from_iso, to_iso
 from .model import ID_RE, ONGOING_TYPES, Enclosure, Item, make_id
@@ -144,7 +145,7 @@ class ReportRecord:
                 "pdf": self.pdf, "rows": self.rows}
 
     @classmethod
-    def from_dict(cls, d: dict) -> "ReportRecord":
+    def from_dict(cls, d: dict) -> ReportRecord:
         """Inverse of to_dict."""
         return cls(from_iso(d["date"]), d.get("notes", ""), d.get("issued"), d.get("pdf"), d.get("rows", []))
 
@@ -197,7 +198,9 @@ class Store:
         for d in (self.items_dir, self.reports_dir, self.enclosures_dir):
             d.mkdir(parents=True, exist_ok=True)
         if not (self.root / "config.json").exists():
-            from .migrate import DATA_VERSION  # a new folder starts in the current format
+            from .migrate import (
+                DATA_VERSION,  # a new folder starts in the current format
+            )
             _write_atomic(self.root / "config.json", _dump({**DEFAULT_CONFIG, "data_version": DATA_VERSION}))
         if git and not self.is_git_repo():
             self._git("init", "-q")

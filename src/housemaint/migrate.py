@@ -38,9 +38,9 @@ from __future__ import annotations
 import json
 import re
 import shutil
+from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
-from typing import Callable
 
 from .model import make_id
 from .store import Store, _dump, _write_atomic, renumber_files

@@ -112,12 +112,12 @@ class Round:
             return f"Starts {self.starts:%m/%d}"
         return f"Due {self.due:%m/%d}" if self.due else "Due"
 
-    def with_grace(self, on: date, lead: int) -> "Round":
+    def with_grace(self, on: date, lead: int) -> Round:
         """Not overdue until at least one report period (`lead` days) after `on`."""
         deadline = max(self.deadline, on + timedelta(days=lead))
         return replace(self, deadline=deadline, due=deadline if self.due else None)
 
-    def postponed(self, until: date, lead: int) -> "Round":
+    def postponed(self, until: date, lead: int) -> Round:
         """The same round, held back until `until`, with a report period of grace after it."""
         return replace(self.with_grace(until, lead), opens=until, starts=None)
 
@@ -126,7 +126,7 @@ class Schedule:
     """Base class. Subclasses set `kind`, `code` (summary table), `text`
     (sheet) and `spec` (JSON), and produce rounds."""
     kind = code = text = ""
-    spec: dict = {}
+    spec: dict  # set by each subclass's __init__
     notice = 0  # extra days of notice
 
     def first_round(self, start: date, lead: int) -> Round | None:
@@ -150,7 +150,7 @@ class Schedule:
         """JSON form, as stored in the item file."""
         return {**self.spec, "notice_days": self.notice} if self.notice else dict(self.spec)
 
-    def with_notice(self, days: int) -> "Schedule":
+    def with_notice(self, days: int) -> Schedule:
         """Set the extra notice in days (0 for normal notice); returns self."""
         if days < 0:
             raise ValueError("Notice can't be negative")
@@ -158,7 +158,7 @@ class Schedule:
         return self
 
     @staticmethod
-    def from_dict(d: dict | None) -> "Schedule | None":
+    def from_dict(d: dict | None) -> Schedule | None:
         """Inverse of to_dict. A dict without "type" is an older seasonal schedule."""
         if not d:
             return None
@@ -237,7 +237,7 @@ class Interval(_Dated):
             self.spec["first_due"] = to_iso(first_due)
 
     @classmethod
-    def parse(cls, text: str, first_due: date | None = None) -> "Interval":
+    def parse(cls, text: str, first_due: date | None = None) -> Interval:
         """'90d', '2 weeks', '3mo', '1y'."""
         return cls(*_amount(text), first_due)
 
@@ -269,7 +269,7 @@ class Annual(_Dated):
         self.spec = {"type": "annual", "month": month, "day": day}
 
     @classmethod
-    def parse(cls, text: str) -> "Annual":
+    def parse(cls, text: str) -> Annual:
         """'04/01' or '4-1'."""
         m = re.fullmatch(r"\s*(\d{1,2})[/-](\d{1,2})\s*", text)
         if not m:
@@ -298,15 +298,17 @@ class Annual(_Dated):
 class AsNeeded(Schedule):
     """No calendar: listed while work is underway, until it's done."""
     kind, code, text = "as_needed", "As Needed", "As needed"
-    spec = {"type": "as_needed"}
+
+    def __init__(self) -> None:
+        self.spec = {"type": "as_needed"}
 
     def first_round(self, start, lead):
         """Nothing is due until the task is needed."""
-        return None
+        return
 
     def next_round(self, completed, lead, closed=None):
         """Nothing is due until the task is needed again."""
-        return None
+        return
 
     def on_demand(self, when):
         """A round with no deadline, opening on `when`."""

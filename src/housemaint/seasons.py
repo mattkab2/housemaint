@@ -7,9 +7,9 @@ so "Winter 2026–27" runs from 2026-12-21 to 2027-03-20.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Iterable
 
 ORDER = ("spring", "summer", "fall", "winter")
 START = {"spring": (3, 21), "summer": (6, 21), "fall": (9, 21), "winter": (12, 21)}
@@ -38,7 +38,7 @@ class Occurrence:
     index: int
 
     @classmethod
-    def of(cls, season: str, year: int) -> "Occurrence":
+    def of(cls, season: str, year: int) -> Occurrence:
         """The occurrence of `season` that starts in `year`."""
         return cls(year * 4 + ORDER.index(season))
 
@@ -62,7 +62,7 @@ class Occurrence:
         """Last day of the season."""
         return self.next().start - timedelta(days=1)
 
-    def next(self) -> "Occurrence":
+    def next(self) -> Occurrence:
         """The season after this one."""
         return Occurrence(self.index + 1)
 

@@ -7,7 +7,6 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from housemaint import actions
 from housemaint.model import Item
 from housemaint.render import build_packet
 from housemaint.store import ReportRecord, Store

@@ -30,9 +30,9 @@ import shlex
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Callable
 
 from . import export
 from .store import Store, _write_atomic
@@ -186,7 +186,7 @@ class Pusher:
             output, ok = proc.stdout + proc.stderr, proc.returncode == 0
         except subprocess.TimeoutExpired:
             ok, reason = False, f"The push took longer than {PUSH_TIMEOUT // 60} minutes and was stopped."
-        except Exception as exc:  # the lock, git missing, a bad export: say so and try again later
+        except Exception as exc:  # noqa: BLE001  the lock, git missing, a bad export: say so and retry later
             ok, reason = False, f"Couldn't prepare the push: {exc}"
         if ok:
             st.update(last_success=st["last_attempt"], pushed_commit=head, last_error=None)

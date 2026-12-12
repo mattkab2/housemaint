@@ -14,7 +14,14 @@ from housemaint.check import run_checks
 from housemaint.engine import Section, evaluate
 from housemaint.layout import COLUMN_UNITS, paginate
 from housemaint.model import CATEGORIES, Item
-from housemaint.schedule import Annual, Interval, Schedule, Seasonal, add_months, parse_cli
+from housemaint.schedule import (
+    Annual,
+    Interval,
+    Schedule,
+    Seasonal,
+    add_months,
+    parse_cli,
+)
 from housemaint.store import LockError, Store
 
 
@@ -135,15 +142,12 @@ class StoreFeatureTests(unittest.TestCase):
 
     def test_lock_blocks_second_writer_and_clears_stale(self):
         with mock.patch.object(store_mod, "LOCK_TIMEOUT", 0.3):
-            with self.store.lock():
-                with self.assertRaises(LockError):
-                    with self.store.lock():
-                        pass
+            with self.store.lock(), self.assertRaises(LockError), self.store.lock():
+                pass
             self.assertFalse((self.store.root / ".lock").exists())
             (self.store.root / ".lock").write_text("old")
-            with mock.patch.object(store_mod, "LOCK_STALE", -1):
-                with self.store.lock():
-                    pass
+            with mock.patch.object(store_mod, "LOCK_STALE", -1), self.store.lock():
+                pass
 
     @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs Linux /proc")
     def test_lock_left_by_a_stopped_program_is_cleared_at_once(self):
@@ -154,13 +158,11 @@ class StoreFeatureTests(unittest.TestCase):
             lock.write_text(f"{socket.gethostname()} pid 999999999 start 1 at 2026-10-09 20:00:00\n")
             with self.store.lock():
                 self.assertIn(f"pid {os.getpid()} ", lock.read_text())
-                with self.assertRaises(LockError):          # a live holder still blocks
-                    with self.store.lock():
-                        pass
-            lock.write_text("other-pc pid 4 start 1 at 2026-10-09 20:00:00\n")  # over Samba
-            with self.assertRaises(LockError):
-                with self.store.lock():
+                with self.assertRaises(LockError), self.store.lock():  # a live holder still blocks
                     pass
+            lock.write_text("other-pc pid 4 start 1 at 2026-10-09 20:00:00\n")  # over Samba
+            with self.assertRaises(LockError), self.store.lock():
+                pass
 
     @unittest.skipUnless(shutil.which("git"), "git not installed")
     def test_git_commit_per_change(self):

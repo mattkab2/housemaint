@@ -18,8 +18,8 @@ from pathlib import Path
 from .dates import from_iso
 from .migrate import DATA_VERSION, data_version
 from .model import CYCLE_STATUSES, Item
-from .schedule import Schedule
 from .render import ENCLOSURE_MODES, PRINTABLE, LatexError, build_packet, compile_pdf
+from .schedule import Schedule
 from .store import ReportRecord, Store
 
 
@@ -188,6 +188,6 @@ def run_checks(store: Store, today: date | None = None, compile_test: bool = Fal
                 compile_pdf(packet.source, packet.attachments)
         except LatexError as exc:
             err(f"report {d}", str(exc))
-        except Exception as exc:  # anything else the engine trips over
+        except Exception as exc:  # noqa: BLE001  anything else the engine trips over
             err(f"report {d}", f"{type(exc).__name__}: {exc}")
     return problems
