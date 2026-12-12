@@ -84,7 +84,7 @@ def _sheet_meta(row: Row) -> str:
     """The line under the sheet header: schedule and round, closing date, pause."""
     item, parts = row.item, []
     if item.recurring:
-        parts.append(f"\\textbf{{Schedule:}} {tex(item.schedule.describe())}")
+        parts.append(f"\\textbf{{Schedule:}} {tex(item.task_schedule.describe())}")
         if row.round:
             parts.append(f"\\textbf{{Round:}} {tex(row.round.label)}")
         status = tex(row.evolution)
@@ -146,7 +146,7 @@ def _sheet(row: Row, store: Store, cfg: dict, window: tuple[date, date],
         kind = PRINTABLE.get(path.suffix.lower())
         new = bool(e.added and e.added > start)
         printed = bool(kind and path.exists() and (attach == "all" or attach == "new" and new))
-        if printed:
+        if kind and printed:
             name = f"enc-{item.id}-{n}{'.pdf' if kind == 'markdown' else path.suffix.lower()}"
             footer = (f"\\textbf{{{item.id}}}\\enspace {tex(item.title)}\\enspace\\textbullet\\enspace "
                       f"{tex(e.title)}\\hfill Report {long(end)}")

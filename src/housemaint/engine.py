@@ -61,6 +61,7 @@ old summary is reproduced exactly.
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
@@ -122,7 +123,7 @@ class State:
 
     def end_delay(self, on: date) -> None:
         """Lift a delay that has run out by `on`."""
-        if self.pause and self.pause.kind == "delayed" and self.pause.until <= on:
+        if self.pause and self.pause.kind == "delayed" and self.pause.until is not None and self.pause.until <= on:
             self.resumed, self.pause = self.pause.until, None
 
 
@@ -165,16 +166,16 @@ def replay(item: Item, end: date, lead: int = 14) -> State:
             s.pause = Pause("deferred", e.date)
         elif e.event == "delayed":
             s.pause = Pause("delayed", e.date, from_iso(e.data.get("until")))
-            if s.round is not None:
+            if s.round is not None and s.pause.until is not None:
                 s.round = s.round.postponed(s.pause.until, lead)
         elif e.event == "rescheduled":
-            sched = Schedule.from_dict(e.data["to"])
+            sched = Schedule.load(e.data["to"])
             last = s.done[-1] if s.done else None
             s.round = (sched.next_round(last.closed, lead, last.round) if last
                        else sched.first_round(item.start_date() or e.date, lead))
             if s.round is None and s.status:  # now as needed, with work underway
                 s.round = sched.on_demand(e.date)
-            if s.round is not None and s.pause and s.pause.kind == "delayed":
+            if s.round is not None and s.pause and s.pause.kind == "delayed" and s.pause.until is not None:
                 s.round = s.round.postponed(s.pause.until, lead)
         elif e.event == "resumed" and s.pause:
             if sched and s.pause.kind == "deferred":
@@ -311,7 +312,7 @@ def evaluate(item: Item, start: date, end: date, lead: int = 14) -> Row | None:
     if rnd is None or rnd.opens > end:
         return None
     overdue = end > rnd.deadline
-    label = (CYCLE_STATUSES.get(s.status)
+    label = ((s.status and CYCLE_STATUSES.get(s.status))
              or ("Reopened" if _in(s.reopened, start, end) and not overdue else None)
              or ("Resumed" if _in(s.resumed, start, end) and not overdue else None)
              or ("Overdue" if overdue else rnd.short_status(end)))
@@ -327,7 +328,7 @@ def projected(item: Item, s: State, lead: int = 14) -> Iterator[Round]:
     while rnd is not None:
         yield rnd
         anchor = rnd.due or (rnd.occ.start if rnd.occ else rnd.opens)
-        rnd = item.schedule.next_round(anchor, lead, rnd)
+        rnd = item.task_schedule.next_round(anchor, lead, rnd)
 
 
 def upcoming(item: Item, on: date, lead: int = 14, count: int = 3) -> list[Round]:
@@ -343,7 +344,7 @@ def season_checklist(store: Store, season: str, today: date) -> tuple[Occurrence
     occ = next_occurrence(season, today)
     lead, rows = store.lead, []
     for item in store.items():
-        if not item.recurring or item.schedule.kind == "as_needed":
+        if not item.recurring or item.task_schedule.kind == "as_needed":
             continue
         s = replay(item, today, lead)
         last = s.done[-1].closed if s.done else None
@@ -355,7 +356,7 @@ def season_checklist(store: Store, season: str, today: date) -> tuple[Occurrence
                 label = f"Due {due:%m/%d}" if rnd.due else f"By {due:%m/%d}"
                 rows.append(Row(item, label, round=rnd, past_rounds=s.done, log_since=last,
                                 parts=due_parts(item, s, rnd, open_round=n == 0)))
-    rows.sort(key=lambda r: (r.round.due or occ.end, r.round.due is None, r.item.sort_key))
+    rows.sort(key=lambda r: ((r.round and r.round.due) or occ.end, not (r.round and r.round.due), r.item.sort_key))
     return occ, rows
 
 
@@ -376,8 +377,8 @@ class Section:
 @dataclass
 class Summary:
     """Everything one report shows."""
-    date: date
-    window_start: date  # exclusive
+    date: dt.date
+    window_start: dt.date  # exclusive
     sections: dict[str, Section]
     notes: str = ""
     paused: list[tuple[Item, Pause]] = field(default_factory=list)  # off the report

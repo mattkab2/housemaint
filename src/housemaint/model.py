@@ -160,7 +160,7 @@ class LogEntry:
     @classmethod
     def from_dict(cls, d: dict) -> LogEntry:
         """Inverse of to_dict."""
-        return cls(from_iso(d["date"]), d["entry"], d.get("by"))
+        return cls(date.fromisoformat(d["date"]), d["entry"], d.get("by"))
 
 
 @dataclass
@@ -183,7 +183,7 @@ class Event:
     def from_dict(cls, d: dict) -> Event:
         """Inverse of to_dict."""
         rest = {k: v for k, v in d.items() if k not in ("date", "event")}
-        return cls(from_iso(d["date"]), d["event"], rest)
+        return cls(date.fromisoformat(d["date"]), d["event"], rest)
 
 
 @dataclass
@@ -268,6 +268,13 @@ class Item:
         return self.prefix == "P"
 
     @property
+    def task_schedule(self) -> Schedule:
+        """The schedule of an ongoing (P) item, which always has one."""
+        if self.schedule is None:
+            raise ValueError(f"{self.id} is not an ongoing (P) item, so it has no schedule")
+        return self.schedule
+
+    @property
     def last_cell(self) -> str:
         """The summary table's fourth cell: the origin date (R/Q) or the
         short schedule (P: 'Fa/Sp', 'Every 90d')."""
@@ -313,10 +320,11 @@ class Item:
         """Switch to a new schedule from `when` on, recording a "rescheduled" event."""
         if not self.recurring:
             raise ValueError(f"{self.id} is not an ongoing (P) item, so it has no schedule")
-        old, new = self.schedule.to_dict(), schedule.to_dict()
+        old, new = self.task_schedule.to_dict(), schedule.to_dict()
         self._check_part_seasons(schedule)
         if old != new:
-            self.add_event(when, "rescheduled", **{"from": old, "to": new})
+            change: dict[str, Any] = {"from": old, "to": new}
+            self.add_event(when, "rescheduled", **change)
             self.schedule = schedule
 
     def rename(self, when: date, title: str) -> None:

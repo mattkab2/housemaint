@@ -64,7 +64,7 @@ def item_status(item: Item, today: date, lead: int = 14) -> dict:
                        if e.event == "renumbered" and "from" in e.data],
         "category": item.prefix, "type": item.type_code or None, "title": item.title,
         "origin": _iso(item.origin), "status": status, "status_since": _iso(since),
-        "delayed_until": _iso(s.pause.until) if status == "delayed" else None,
+        "delayed_until": _iso(s.pause.until) if status == "delayed" and s.pause else None,
         "schedule": item.schedule.describe() if item.schedule else None,
         "round": rnd.label if rnd else None,
         "round_status": s.status if rnd else None,

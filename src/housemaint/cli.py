@@ -95,7 +95,7 @@ def cmd_show(store: Store, a) -> int:
               + (f" until {long(pause.until)}" if pause.until else " until resumed"))
     if item.recurring:
         print(f"Type: {store.config()['ongoing_types'].get(item.type_code, item.type_code)}")
-        print(f"Schedule: {item.schedule.describe()}")
+        print(f"Schedule: {item.task_schedule.describe()}")
         if s.round and not (pause and pause.kind == "deferred"):
             ends = "open until done" if s.round.open_ended else f"overdue after {short(s.round.deadline)}"
             print(f"Next round: {s.round.label} (listed from {short(s.round.opens)}, {ends})")
@@ -118,17 +118,17 @@ def cmd_show(store: Store, a) -> int:
             print(f"\n{label}:\n" + "\n".join("  " + l for l in text.splitlines()))
     if item.enclosures:
         print("\nEnclosures:  (`maint correct ID enclosure N`)")
-        for n, e in enumerate(item.enclosures, 1):
-            print(f"  {n:>2}. {e.title}  [{e.file}]  {short(e.added)}")
+        for n, enc in enumerate(item.enclosures, 1):
+            print(f"  {n:>2}. {enc.title}  [{enc.file}]  {short(enc.added)}")
     if events := item.numbered_events():
         print("\nHistory:  (`maint correct ID event N`)")
-        for n, e in enumerate(events, 1):
-            extra = " ".join(f"{k}={v}" for k, v in e.data.items())
-            print(f"  {n:>2}. {short(e.date)}  {e.event} {extra}".rstrip())
+        for n, ev in enumerate(events, 1):
+            extra = " ".join(f"{k}={v}" for k, v in ev.data.items())
+            print(f"  {n:>2}. {short(ev.date)}  {ev.event} {extra}".rstrip())
     if fixes := [e for e in item.sorted_history() if e.event == "corrected"]:
         print("\nCorrections:")
-        for e in fixes:
-            print(f"      {short(e.date)}  {e.data.get('what', '')}")
+        for ev in fixes:
+            print(f"      {short(ev.date)}  {ev.data.get('what', '')}")
     return 0
 
 
@@ -168,7 +168,7 @@ def cmd_reschedule(store: Store, a) -> int:
     """Change a P item's schedule from --date on, keeping its notice unless --notice is given."""
     item = actions.reschedule(store, a.id, _schedule(a), _date(a.date),
                               keep_notice=a.notice is None, by=BY)
-    print(f"{item.id}: schedule is now {item.schedule.describe()}")
+    print(f"{item.id}: schedule is now {item.task_schedule.describe()}")
     return 0
 
 
@@ -329,7 +329,7 @@ def cmd_issue(store: Store, a) -> int:
         return 1
     rec, warnings = actions.issue(store, d, a.sheets, a.enclosures, a.force)
     _warn(warnings)
-    print(f"Issued {long(d)} report: {store.reports_dir / rec.pdf}")
+    print(f"Issued {long(d)} report: {store.reports_dir / (rec.pdf or '')}")
     return 0
 
 

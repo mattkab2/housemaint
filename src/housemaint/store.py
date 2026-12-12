@@ -35,7 +35,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .dates import from_iso, to_iso
+from .dates import to_iso
 from .model import ID_RE, ONGOING_TYPES, Enclosure, Item, make_id
 
 DEFAULT_CONFIG: dict[str, Any] = {
@@ -147,7 +147,7 @@ class ReportRecord:
     @classmethod
     def from_dict(cls, d: dict) -> ReportRecord:
         """Inverse of to_dict."""
-        return cls(from_iso(d["date"]), d.get("notes", ""), d.get("issued"), d.get("pdf"), d.get("rows", []))
+        return cls(date.fromisoformat(d["date"]), d.get("notes", ""), d.get("issued"), d.get("pdf"), d.get("rows", []))
 
 
 class Store:
@@ -417,8 +417,8 @@ class Store:
         """Report dates on the cadence that have passed since the latest issued
         report without one being issued, newest first (at most `limit`)."""
         last = max((r.date for r in self.reports() if r.issued), default=date.min)
-        anchor = from_iso(self.config()["report_anchor"])
-        d, out = self.next_report_date(today) - timedelta(days=self.lead), []
+        anchor = date.fromisoformat(self.config()["report_anchor"])
+        d, out = self.next_report_date(today) - timedelta(days=self.lead), list[date]()
         while d > last and d >= anchor and len(out) < limit:
             out.append(d)
             d -= timedelta(days=self.lead)
@@ -426,6 +426,6 @@ class Store:
 
     def next_report_date(self, today: date) -> date:
         """The first date on the report cadence that is today or later."""
-        anchor, step = from_iso(self.config()["report_anchor"]), self.lead
+        anchor, step = date.fromisoformat(self.config()["report_anchor"]), self.lead
         k = -(-(today - anchor).days // step)  # ceiling division, works for negative deltas too
         return anchor + timedelta(days=k * step)

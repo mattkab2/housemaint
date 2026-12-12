@@ -102,7 +102,7 @@ def status(item: Item, today: date, lead: int = 14) -> dict | None:
     paused = bool(s.pause and s.pause.kind == "deferred")
     rnd = None if paused else s.round
     doc: dict[str, Any] = {"key": key_of(item), "task_id": item.id, "title": item.title, "consumables": item.consumables,
-           "schedule": item.schedule.describe(), "last_replaced": last and last.isoformat(),
+           "schedule": item.task_schedule.describe(), "last_replaced": last and last.isoformat(),
            "next_due": None, "days_remaining": None, "days_overdue": 0, "percent_remaining": None,
            "due": False, "paused": paused}
     start = item.start_date() or today

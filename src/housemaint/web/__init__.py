@@ -83,7 +83,7 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
     app = Flask(__name__)
     app.secret_key = os.urandom(24)
     app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # enclosures
-    app.wsgi_app = _IngressPrefix(app.wsgi_app)
+    app.wsgi_app = _IngressPrefix(app.wsgi_app)  # type: ignore[method-assign]  # Flask's documented middleware hook
     store = Store(data)
     for line in migrate(store):  # after an update; a NewerDataError stops start-up
         app.logger.warning(line)
@@ -93,7 +93,8 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
     app.jinja_env.globals.update(CATEGORIES=CATEGORIES, TEXT_FIELDS=TEXT_FIELDS, CODES=CODES,
                                  NAMES=NAMES, SEASONS=ORDER, UNITS=UNITS, STATUSES=CYCLE_STATUSES)
 
-    local_fonts = (Path(app.static_folder) / "fonts" / "plex.css").exists()  # saved by the add-on build
+    static = app.static_folder  # Flask always sets it; typed optional
+    local_fonts = static is not None and (Path(static) / "fonts" / "plex.css").exists()  # saved by the add-on build
 
     @app.before_request
     def _setup() -> Response | None:
@@ -314,7 +315,7 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
         if not files:
             raise ValueError("Choose a file to attach")
         for f in files:
-            actions.enclose(store, item_id, f.filename, f.read(), request.form.get("title", "") if len(files) == 1
+            actions.enclose(store, item_id, f.filename or "", f.read(), request.form.get("title", "") if len(files) == 1
                             else "", g.today, by=g.user)
         flash(f"Attached {len(files)} file{'s' if len(files) > 1 else ''}")
         return redirect(_back(item=item_id, tab="files"))
@@ -485,7 +486,8 @@ def _here(**params: Any) -> str:
     """The current page's URL with `params` set (or removed, when None)."""
     args = {k: v for k, v in request.args.items() if k not in params}
     args.update({k: v for k, v in params.items() if v is not None})
-    return url_for(request.endpoint, **(request.view_args or {}), **args)
+    values: dict[str, Any] = {**(request.view_args or {}), **args}
+    return url_for(request.endpoint or "", **values)
 
 
 def describe_event(e) -> str:
@@ -511,7 +513,7 @@ def describe_event(e) -> str:
         return f"Edited {TEXT_FIELDS.get(d.get('field'), d.get('field', 'item')).lower()}"
     if e.event == "rescheduled":
         try:
-            old, new = Schedule.from_dict(d["from"]).describe(), Schedule.from_dict(d["to"]).describe()
+            old, new = Schedule.load(d["from"]).describe(), Schedule.load(d["to"]).describe()
             return f"Schedule changed from {old.lower()} to {new.lower()}"
         except (KeyError, ValueError):
             return "Schedule changed"

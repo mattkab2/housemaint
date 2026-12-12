@@ -181,7 +181,7 @@ def set_notice(store: Store, item_id: str, days: int, when: date, by: str | None
         """Reschedule with the same rules and the new notice."""
         if not item.recurring:
             raise ValueError(f"{item.id} is not an ongoing (P) item, so it has no notice")
-        item.reschedule(Schedule.from_dict(item.schedule.to_dict()).with_notice(days), when)
+        item.reschedule(Schedule.load(item.task_schedule.to_dict()).with_notice(days), when)
 
     return edit(store, item_id, f"notice {days}d", mutate, by)[0]
 
@@ -270,6 +270,9 @@ def correct(store: Store, item_id: str, what: str, n: int | None = None, *,
 
     def mutate(item: Item) -> str:
         """Apply the correction; returns its description."""
+        if what == "origin":
+            return item.correct_origin(None if delete else when, today)
+        assert n is not None  # checked above for everything but the origin
         if what == "log":
             return item.correct_log(n, today, when=when, text=text, delete=delete)
         if what == "event":
@@ -279,8 +282,6 @@ def correct(store: Store, item_id: str, what: str, n: int | None = None, *,
             if delete:
                 return store.remove_enclosure(item, n, today)
             return item.correct_enclosure_title(n, title, today)
-        if what == "origin":
-            return item.correct_origin(None if delete else when, today)
         raise ValueError(f"Can't correct {what!r}: use log, event, enclosure or origin")
 
     return edit(store, item_id, "correction", mutate, by)

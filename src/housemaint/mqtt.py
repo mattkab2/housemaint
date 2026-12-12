@@ -102,7 +102,7 @@ class Client:
         if time.monotonic() - self.last_sent > KEEPALIVE / 2:
             self._send(_packet(0xC0, b""))
         messages = []
-        ready, _, _ = select.select([self.sock], [], [], timeout)
+        ready, _, _ = select.select([self._socket()], [], [], timeout)
         while ready or self._complete():
             kind, body = self._read(0)
             if kind & 0xF0 == 0x30:  # PUBLISH (QoS 0: topic, then payload)
@@ -122,9 +122,15 @@ class Client:
             self.sock = None
 
     # -- wire ---------------------------------------------------------------
+    def _socket(self) -> socket.socket:
+        """The open connection (an OSError, as for a dropped one, if there is none)."""
+        if self.sock is None:
+            raise OSError("not connected to the MQTT broker")
+        return self.sock
+
     def _send(self, data: bytes) -> None:
         """Write a whole packet."""
-        self.sock.sendall(data)
+        self._socket().sendall(data)
         self.last_sent = time.monotonic()
 
     def _complete(self) -> bool:
@@ -150,8 +156,9 @@ class Client:
         """The next packet, reading from the socket as needed."""
         deadline = time.monotonic() + timeout
         while (got := self._parse()) is None:
-            self.sock.settimeout(max(deadline - time.monotonic(), 0.05) if timeout else 5)
-            chunk = self.sock.recv(4096)
+            sock = self._socket()
+            sock.settimeout(max(deadline - time.monotonic(), 0.05) if timeout else 5)
+            chunk = sock.recv(4096)
             if not chunk:
                 raise MqttError("the broker closed the connection")
             self.buffer += chunk

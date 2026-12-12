@@ -47,9 +47,9 @@ def _item_problems(store: Store, item: Item, soon: date) -> list[Problem]:
     for what, d in dated:
         if d and d > soon:
             warn(f"{what} {d} is far in the future; typo?")
-    for e in item.log:
-        if not e.entry.strip():
-            err(f"empty log entry on {e.date}")
+    for entry in item.log:
+        if not entry.entry.strip():
+            err(f"empty log entry on {entry.date}")
     for e in item.history:
         if e.event == "status" and not item.recurring:
             err("status events only apply to ongoing (P) items")
@@ -59,7 +59,7 @@ def _item_problems(store: Store, item: Item, soon: date) -> list[Problem]:
             err(f"{e.event} event on {e.date}: only ongoing (P) items have rounds and schedules")
         elif e.event == "rescheduled":
             try:
-                Schedule.from_dict(e.data["from"]), Schedule.from_dict(e.data["to"])
+                Schedule.load(e.data["from"]), Schedule.load(e.data["to"])
             except (KeyError, TypeError, ValueError) as exc:
                 err(f"schedule change on {e.date} can't be read: {exc}")
         elif e.event == "delayed":

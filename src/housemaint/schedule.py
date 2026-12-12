@@ -68,7 +68,7 @@ def _amount(text: str) -> tuple[int, str]:
     """'90d' -> (90, 'days'); raises ValueError for anything unreadable."""
     m = _AMOUNT_RE.match(text)
     unit = _UNIT_ALIASES.get(m[2].lower()) if m else None
-    if unit is None:
+    if m is None or unit is None:
         raise ValueError(f"Can't read {text!r}: try 21d, 4w, 3mo or 1y")
     return int(m[1]), unit
 
@@ -156,6 +156,13 @@ class Schedule:
             raise ValueError("Notice can't be negative")
         self.notice = days
         return self
+
+    @staticmethod
+    def load(d: dict) -> Schedule:
+        """from_dict for a stored schedule that must be there (a "rescheduled" event's)."""
+        if (s := Schedule.from_dict(d)) is None:
+            raise ValueError("the schedule is empty")
+        return s
 
     @staticmethod
     def from_dict(d: dict | None) -> Schedule | None:
@@ -334,5 +341,6 @@ def parse_cli(seasons: str | None, every: str | None, annually: str | None,
     elif every:
         sched = Interval.parse(every, first_due)
     else:
+        assert annually is not None  # exactly one option, checked above
         sched = Annual.parse(annually)
     return sched.with_notice(parse_days(notice) if notice else 0)
