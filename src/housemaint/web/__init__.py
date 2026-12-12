@@ -46,8 +46,15 @@ from ..engine import (
     window,
 )
 from ..migrate import DATA_VERSION, migrate
-from ..model import CATEGORIES, CYCLE_STATUSES, TEXT_FIELDS, Item
-from ..render import PRINTABLE, LatexError, build_checklist, compile_pdf, render_pdf
+from ..model import CATEGORIES, CYCLE_STATUSES, SEVERITIES, TEXT_FIELDS, Item
+from ..render import (
+    PRINTABLE,
+    LatexError,
+    build_checklist,
+    build_defects,
+    compile_pdf,
+    render_pdf,
+)
 from ..schedule import (
     UNITS,
     Annual,
@@ -90,7 +97,7 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
 
     app.jinja_env.filters.update(short=short, long=long, stamp=_stamp)
     app.jinja_env.globals.update(describe_event=describe_event, describe_days=describe_days)
-    app.jinja_env.globals.update(CATEGORIES=CATEGORIES, TEXT_FIELDS=TEXT_FIELDS, CODES=CODES,
+    app.jinja_env.globals.update(CATEGORIES=CATEGORIES, TEXT_FIELDS=TEXT_FIELDS, CODES=CODES, SEVERITIES=SEVERITIES,
                                  NAMES=NAMES, SEASONS=ORDER, UNITS=UNITS, STATUSES=CYCLE_STATUSES)
 
     static = app.static_folder  # Flask always sets it; typed optional
@@ -193,7 +200,8 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
                                upcoming_date=upcoming_date, window_start=start,
                                cfg=store.config(),
                                known={i.id for i in store.items()} | set(store.former_ids()) if legacy else set(),
-                               legacy_rows={p: [r for r in rec.rows if r["id"][:1] == p] for p in CATEGORIES},
+                               legacy_rows={p: [r for r in rec.rows if r["id"][:1] == p]
+                                            for p, cat in CATEGORIES.items() if cat.biweekly},
                                summary=None if rec.issued else build_summary(store, chosen),
                                copy=pusher.panel() if pusher else None)
 
@@ -219,6 +227,15 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
         name = f"checklist-{occ.season}-{occ.year}.pdf"
         return send_file(io.BytesIO(pdf), mimetype="application/pdf", download_name=name, max_age=0)
 
+    @app.get("/defects")
+    def defects() -> Response:
+        """The Defects report PDF (built on request, never stored)."""
+        include_closed = bool(request.args.get("all"))
+        packet = build_defects(store, g.today, include_closed, request.args.get("enclosures") or "none")
+        name = f"defects-{g.today.isoformat()}.pdf"
+        return send_file(io.BytesIO(compile_pdf(packet.source, packet.attachments)), mimetype="application/pdf",
+                         download_name=name, max_age=0)
+
     @app.get("/item/<item_id>/files/<int:n>")
     def enclosure(item_id: str, n: int) -> Response:
         """Download or view one enclosure (Markdown as plain text, so it opens in the browser)."""
@@ -233,12 +250,13 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
     def new_item() -> Response:
         """Create an item from the New item dialog."""
         f = request.form
-        recurring = f.get("category") == "P"
+        recurring, defect = f.get("category") == "P", f.get("category") == "D"
         item = actions.create_item(
             store, f.get("category", ""), f.get("title", ""), _form_date(f, "origin") or g.today,
             _schedule_from(f) if recurring else None,
             _form_date(f, "last_done") if recurring else None, f.get("first_log", ""), by=g.user,
-            today=g.today, type_code=f.get("type_code", "") if recurring else "")
+            today=g.today, type_code=f.get("type_code", "") if recurring else "",
+            severity=f.get("severity", "") if defect else "", source=f.get("source", "") if defect else "")
         flash(f"Created {item.id}: {item.title}")
         if f.get("link_to"):
             actions.link(store, item.id, f["link_to"], g.today, by=g.user)
@@ -256,7 +274,7 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
 
     @app.post("/item/<item_id>/event")
     def event(item_id: str) -> Response:
-        """Complete, cancel, reopen, skip, defer, delay or resume."""
+        """Complete, close, cancel, reopen, skip, defer, delay or resume."""
         f = request.form
         verb = f.get("verb", "")
         if verb not in actions.EVENT_VERBS:
@@ -291,6 +309,14 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
         a, b = actions.link(store, item_id, other, g.today, by=g.user, remove=remove)
         flash(f"{a.id} and {b.id} " + ("are no longer linked" if remove else "are linked"))
         return redirect(_back(item=a.id))
+
+    @app.post("/item/<item_id>/defect")
+    def defect(item_id: str) -> Response:
+        """Change a defect's severity and source."""
+        f = request.form
+        item = actions.set_defect(store, item_id, f.get("severity", ""), f.get("source", ""), g.today, by=g.user)
+        flash(f"{item.id}: severity and source saved")
+        return redirect(_back(item=item.id))
 
     @app.post("/item/<item_id>/text")
     def text(item_id: str) -> Response:

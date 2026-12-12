@@ -28,7 +28,11 @@ fall due and follow each other).
     * an as-needed task is listed only while a round is open: from when its
       status is set until it's done (or, if it was reopened, "Needed").
 
-Pausing (any item)
+Defects (D items)
+    * never on the biweekly report; the Defects report (defect_rows) lists
+      them on request, open ones first, by severity.
+
+Pausing (any item but a defect)
     * deferred: off the report indefinitely, until resumed. A deferred P item
       stops repeating. On resuming, its open round carries on if its deadline
       hasn't passed; otherwise the schedule restarts from the resume date, so
@@ -68,7 +72,7 @@ from datetime import date, timedelta
 from itertools import islice
 
 from .dates import from_iso
-from .model import CATEGORIES, CYCLE_STATUSES, Category, Item
+from .model import CATEGORIES, CYCLE_STATUSES, SEVERITIES, Category, Item
 from .schedule import Round, Schedule, Seasonal
 from .seasons import Occurrence, first_scheduled, next_occurrence, season_of
 from .store import Store
@@ -275,7 +279,7 @@ def _in(d: date | None, start: date, end: date) -> bool:
 def evaluate(item: Item, start: date, end: date, lead: int = 14) -> Row | None:
     """The item's row on a report covering (start, end], or None if it isn't listed."""
     listed = item.listed_from()
-    if listed and listed > end:
+    if not item.category.biweekly or listed and listed > end:
         return None
     s = replay(item, end, lead)
     imported = next((e.data["evolution"] for e in reversed(item.sorted_history())
@@ -360,6 +364,31 @@ def season_checklist(store: Store, season: str, today: date) -> tuple[Occurrence
     return occ, rows
 
 
+def defect_rows(store: Store, today: date, include_closed: bool = False) -> list[Row]:
+    """The Defects report: a row per open defect (Evolution "Open"), by severity
+    then ID; with `include_closed`, the closed ones follow ("Closed", with
+    closed_on set)."""
+    rows = []
+    for item in store.items():
+        listed = item.listed_from()
+        if not item.defect or (listed and listed > today):
+            continue
+        s = replay(item, today, store.lead)
+        if s.closed and not include_closed:
+            continue
+        rows.append(Row(item, item.closed_word(s.closed[0]) if s.closed else "Open",
+                        closed_on=s.closed[1] if s.closed else None))
+    rank = list(SEVERITIES)
+    rows.sort(key=lambda r: (r.closed_on is not None, rank.index(r.item.severity), r.item.number))
+    return rows
+
+
+def closing_note(item: Item, on: date | None) -> str:
+    """The note given when an item was closed on `on` (its completion's result)."""
+    return next((e.data.get("result", "") for e in reversed(item.sorted_history())
+                 if e.event == "completed" and e.date == on), "")
+
+
 def pause_at(item: Item, end: date, lead: int = 14) -> Pause | None:
     """The deferral or delay in force on `end`, if any (None for closed items)."""
     s = replay(item, end, lead)
@@ -402,10 +431,10 @@ def build_summary(store: Store, d: date) -> Summary:
     lead = store.lead
     start, end = window(store, d)
     summary = Summary(d, start, {p: Section(cat, min_rows=int(cfg["summary_rows"].get(p, 0)))
-                                 for p, cat in CATEGORIES.items()}, store.report(d).notes)
+                                 for p, cat in CATEGORIES.items() if cat.biweekly}, store.report(d).notes)
     for item in store.items():
         if row := evaluate(item, start, end, lead):
             summary.sections[item.prefix].rows.append(row)
-        elif pause := pause_at(item, end, lead):
+        elif item.category.biweekly and (pause := pause_at(item, end, lead)):
             summary.paused.append((item, pause))
     return summary

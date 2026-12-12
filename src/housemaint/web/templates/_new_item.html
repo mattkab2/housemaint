@@ -4,7 +4,7 @@
   <form method="post" action="{{ url_for('new_item') }}">
     <input type="hidden" name="next" value="{{ request.full_path }}">
     <div class="seg" role="radiogroup" aria-label="Type">
-      {% for p, label in (('R', 'Repair'), ('Q', 'Improvement'), ('P', 'Recurring task')) %}
+      {% for p, label in (('R', 'Repair'), ('Q', 'Improvement'), ('P', 'Recurring task'), ('D', 'Defect')) %}
       <label><input type="radio" name="category" value="{{ p }}" {{ 'checked' if (new or 'R') == p }}><span class="tag {{ p }}" style="min-width:0;height:20px;font-size:11.5px">{{ p }}</span>{{ label }}</label>
       {% endfor %}
     </div>
@@ -13,6 +13,11 @@
       {{ type_field() }}
       {{ schedule_fields() }}
       <label class="field" style="max-width:220px">Last done<input type="date" name="last_done"></label>
+    </div>
+    <div data-show-when="category=D" class="row">
+      <label class="field">Severity<select name="severity">{% for key, label in SEVERITIES.items() %}<option value="{{ key }}" {{ 'selected' if key == 'minor' }}>{{ label }}</option>{% endfor %}</select></label>
+      <label class="field grow">Source <span class="faint">(optional)</span><input type="text" name="source" autocomplete="off" placeholder="Home inspection 05/2026"></label>
+      <span class="faint small" style="flex-basis:100%">A known problem kept on file. It isn't on the biweekly report; the Defects report on the Reports page prints them all.</span>
     </div>
     <div class="row">
       <label class="field">Origin date<input type="date" name="origin" value="{{ today.isoformat() }}"></label>

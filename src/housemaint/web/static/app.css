@@ -21,6 +21,7 @@
   --tag-r: #f7d9cd; --tag-r-ink: #7a2a12;
   --tag-q: #dbe2fa; --tag-q-ink: #22357a;
   --tag-p: #cfe9df; --tag-p-ink: #0d3b30;
+  --tag-d: #f6e7b4; --tag-d-ink: #5a4300;
   --shadow: 0 1px 2px rgb(16 28 22 / 12%), 0 4px 16px rgb(16 28 22 / 10%);
   --font: "IBM Plex Sans", "Segoe UI", Roboto, system-ui, sans-serif;
   color-scheme: light;
@@ -33,6 +34,7 @@
     --amber-soft: #5a3f00; --on-amber: #ffdda2; --error: #f2b8b5; --error-soft: #601410;
     --tag-r: #5c2412; --tag-r-ink: #ffdbcf; --tag-q: #263a7a; --tag-q-ink: #dbe2ff;
     --tag-p: #134e40; --tag-p-ink: #b5efdb;
+    --tag-d: #5a4500; --tag-d-ink: #ffe08a;
     --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 6px 20px rgb(0 0 0 / 35%);
     color-scheme: dark;
   }
@@ -91,6 +93,7 @@ svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-widt
 .tag.R { background: var(--tag-r); color: var(--tag-r-ink); }
 .tag.Q { background: var(--tag-q); color: var(--tag-q-ink); }
 .tag.P { background: var(--tag-p); color: var(--tag-p-ink); }
+.tag.D { background: var(--tag-d); color: var(--tag-d-ink); }
 label.field { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
 input[type=text], input[type=date], input[type=number], input[type=search], select, textarea {
   font: 14px var(--font); color: var(--ink); background: var(--surface); border: 1px solid var(--line);

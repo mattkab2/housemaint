@@ -13,14 +13,22 @@ from pathlib import Path
 from typing import Any
 
 from .engine import build_summary, due_parts, pause_at, replay
-from .model import Enclosure, Item, category_prefix, normalize_status
+from .model import (
+    Enclosure,
+    Item,
+    category_prefix,
+    normalize_severity,
+    normalize_status,
+)
 from .render import render_pdf
 from .schedule import Schedule
 from .store import ReportRecord, Store
 
 # Events recorded by `record_event`, keyed by the verb the user sees.
-EVENT_VERBS = {"complete": "completed", "cancel": "cancelled", "reopen": "reopened",
+EVENT_VERBS = {"complete": "completed", "close": "completed", "cancel": "cancelled", "reopen": "reopened",
                "skip": "skipped", "defer": "deferred", "delay": "delayed", "resume": "resumed"}
+# A defect is only closed and reopened ("complete" closes one too).
+DEFECT_VERBS = {"close", "complete", "reopen"}
 
 
 def edit(store: Store, item_id: str, message: str, mutate: Callable[[Item], Any],
@@ -44,20 +52,26 @@ def edit(store: Store, item_id: str, message: str, mutate: Callable[[Item], Any]
 def create_item(store: Store, category: str, title: str, origin: date,
                 schedule: Schedule | None = None, last_done: date | None = None,
                 first_log: str = "", by: str | None = None, today: date | None = None,
-                type_code: str = "") -> Item:
+                type_code: str = "", severity: str = "", source: str = "") -> Item:
     """Create an item with the next free ID in its category (for an ongoing task,
     in its type). An origin earlier than `today` is recorded with a "created"
     event, so the item still shows as Created on the next report. `first_log`
-    is logged on the origin date; a repair or improvement without one gets
-    "Item created", so its sheet's log doesn't start empty."""
+    is logged on the origin date; any item but an ongoing task gets "Item
+    created" without one, so its sheet's log doesn't start empty. A defect
+    needs a `severity` and may have a `source`."""
     prefix = category_prefix(category)
     if prefix != "P" and (schedule or last_done or type_code):
         raise ValueError("Only ongoing (P) items have a type, a schedule or a last-done date")
+    if prefix != "D" and (severity or source.strip()):
+        raise ValueError("Only defects (D items) have a severity and source")
+    if prefix == "D":
+        severity = normalize_severity(severity)
     if prefix == "P" and not type_code:
         raise ValueError("Choose the ongoing task's type (" + ", ".join(store.config()["ongoing_types"]) + ")")
     today = today or date.today()
     with store.lock():
-        item = Item(store.next_id(prefix, type_code.strip().upper()), title.strip(), origin, schedule)
+        item = Item(store.next_id(prefix, type_code.strip().upper()), title.strip(), origin, schedule,
+                    severity=severity, source=source.strip())
         if origin and origin < today:
             item.add_event(today, "created", by)
         if last_done:
@@ -90,8 +104,9 @@ def set_status(store: Store, item_id: str, status: str, when: date, by: str | No
 def record_event(store: Store, item_id: str, verb: str, when: date, log: str = "",
                  until: date | None = None, by: str | None = None,
                  parts: dict[str, date | None] | None = None) -> Item:
-    """complete, cancel, reopen, skip, defer, delay (needs `until`) or resume, plus a
-    log entry if `log` is given (for a P round it's also the round's result).
+    """complete, close, cancel, reopen, skip, defer, delay (needs `until`) or resume,
+    plus a log entry if `log` is given (for a P round or a defect it's also the
+    result). Defects are only closed (close or complete) and reopened.
     Completing a round may say which consumables were replaced, `parts` mapping
     each name to the day it was replaced or None for skipped; every part due in
     the round must then be listed."""
@@ -105,6 +120,10 @@ def record_event(store: Store, item_id: str, verb: str, when: date, log: str = "
     def mutate(item: Item) -> None:
         """Check the event makes sense for this item, then record it."""
         lead = store.lead
+        if item.defect and verb not in DEFECT_VERBS:
+            raise ValueError(f"{item.id} is a defect, which can only be closed or reopened")
+        if verb == "close" and not item.defect:
+            raise ValueError(f"{item.id} is not a defect: complete or cancel it instead")
         if event == "skipped" and not item.recurring:
             raise ValueError(f"{item.id} is not an ongoing (P) item; only P rounds can be skipped")
         if event == "skipped" and replay(item, when, lead).round is None:
@@ -119,7 +138,7 @@ def record_event(store: Store, item_id: str, verb: str, when: date, log: str = "
             data["parts"] = _check_parts(item, parts, when, lead)
         if log.strip():
             item.add_log(when, log)
-            if item.recurring and event in ("completed", "skipped"):
+            if (item.recurring or item.defect) and event in ("completed", "skipped"):
                 data["result"] = log.strip()
         item.add_event(when, event, **data)
 
@@ -229,6 +248,13 @@ def link(store: Store, item_id: str, other_id: str, when: date, by: str | None =
         store.save(b)
         store.commit(f"{a.id} {verb} {b.id}" + (f" ({by})" if by else ""))
     return a, b
+
+
+def set_defect(store: Store, item_id: str, severity: str, source: str, when: date,
+               by: str | None = None) -> Item:
+    """Change a defect's severity and source."""
+    return edit(store, item_id, f"severity {severity.strip().lower()}",
+                lambda it: it.set_defect(severity, source, when), by)[0]
 
 
 def set_consumables(store: Store, item_id: str, text: str, when: date, by: str | None = None) -> Item:

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.6.0
+
+- **Defects**: a new kind of item, D001, D002, ..., for known problems that
+  aren't being worked on (from an inspection, noticed, or reported by a
+  contractor). Each has a severity (hazard, major or minor) and an optional
+  source. Defects are never on the biweekly report; they're only closed (with
+  an optional note) or reopened.
+- **Defects report** on the Reports page (and `maint defects`): every open
+  defect, most serious first, then each one's sheet; optionally the closed
+  ones and the enclosures too. Built on request, not stored.
+- New item has a Defect choice; the item panel shows and edits severity and
+  source; the Items page can filter on defects.
+- `export/status.json` lists defects with `severity` and `source`; their
+  status is `open` or `closed`.
+- Data format 6. The upgrade changes nothing in the data folder (it's copied
+  to `.snapshots/` first, as always); after it, older versions refuse to run
+  on it, so restore the backup taken before updating if you roll back. The
+  biweekly report prints exactly as before.
+
 ## 1.5.0
 
 - **Remaining counts down a consumable's life** on seasonal tasks: a year

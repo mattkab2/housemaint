@@ -5,8 +5,8 @@ JSON. The biweekly packet is rendered with LaTeX to match the old layout: a
 summary page, one Maintenance Tracking Form per item, and any enclosures added
 during the period.
 
-This is iteration 1: the core and a command-line tool. Iteration 2 wraps the
-same code in a web page served as a Home Assistant add-on (see *Roadmap*).
+It has a command line (`maint`) and a web page, and runs as a Home Assistant
+add-on. Plans: [docs/roadmap.md](docs/roadmap.md).
 
 ## Categories
 
@@ -15,8 +15,9 @@ same code in a web page served as a Home Assistant add-on (see *Roadmap*).
 | R      | Corrective Maintenance  | repairs                           |
 | Q      | Proactive Maintenance   | improvements                      |
 | P      | Ongoing Maintenance     | recurring preventative tasks      |
+| D      | (not on the report)     | defects: known problems on file   |
 
-R and Q items are numbered R001, Q001, ... Ongoing tasks are numbered within
+R, Q and D items are numbered R001, Q001, D001, ... Ongoing tasks are numbered within
 a type: `P-` plus a four-letter type plus a number, e.g. P-HVAC01. The types
 (in `config.json` as `ongoing_types`) are APPL appliances, ELEC electrical,
 EXTR exterior, HVAC heating and cooling, INTR interior, PLMB plumbing, SAFE
@@ -24,6 +25,25 @@ safety and YARD yard and grounds. The ongoing table sorts by ID, so tasks of
 one type sit together. Moving a task to another type gives it a new ID; the
 old ID keeps finding it, including from printed QR codes. (Before data format
 2, ongoing tasks were P001, P002, ...; those IDs still work too.)
+
+## Defects
+
+A defect is a known problem that isn't being worked on: found by an
+inspection, noticed in passing, or reported by a contractor. It's recorded
+so every known issue is in one place. Each has a **severity** (hazard, major
+or minor) and, optionally, a **source** saying how it was found; attach the
+inspection report or photos as enclosures.
+
+Defects are never on the biweekly report. The **Defects report** (Reports
+page, or `maint defects`) prints them on request: a cover table of every open
+defect, hazards first, then major, then minor, then each one's sheet, with its
+severity and source under the title. With "Closed too" (`--all`) the closed
+ones follow, each with its closing date and note. Enclosures are left out
+unless you ask for them. Like the seasonal checklist, it isn't stored.
+
+A defect is only closed (with an optional note) or reopened; it can't be
+deferred, delayed or cancelled. To fix one, open an R or Q item for the work
+and link the two if that helps; then close the defect.
 
 ## How the report decides what to print
 
@@ -212,7 +232,9 @@ pages, with **New item** (or the `N` key) on all of them:
   the other under **Related**, a click opens it, and × removes the link. The
   New item dialog can link the new item to the one that's open. Links are
   recorded in both items' history but don't change the report.
-- **Items**: every item, including closed ones, with search (`/`) and filters.
+- **Items**: every item, including closed ones and defects, with search (`/`)
+  and filters. A defect's panel shows its severity and source (the pencil
+  changes them) and has **Close defect** instead of Complete.
 - **Schedules**: every recurring task, with its rules, notice, last
   completion, current round and the next three rounds. **Edit** changes the
   rules, notice, procedure and reference from a chosen date. Rounds already
@@ -220,7 +242,7 @@ pages, with **New item** (or the `N` key) on all of them:
   completion.
 - **Reports**: edit the upcoming report's notes, choose which sheets and
   enclosures to print (they start at the settings), preview the PDF, issue it,
-  and view issued reports. A report date that passed without the report being
+  and view issued reports. It also prints the **Defects report** (see *Defects*). A report date that passed without the report being
   issued is listed as **Missed** (the overview points it out too); it can
   still be previewed and issued. A late report prints the log as it stood on
   its date (later entries and attachments are left out), while comments, next
@@ -373,6 +395,8 @@ maint new P "Gutter Cleaning" --type EXTR --seasons Fa,Sp       (next free P-EXT
 maint new P "Replace Furnace Filter" --type HVAC --every 90d --last-done 07/20/26
 maint new P "Water Heater Flush" --type PLMB --annually 11/01
 maint new P "Touch-up Painting" --type INTR --as-needed      (listed once you set its status)
+maint new D "Cracked basement slab" --severity minor --source "Home inspection 05/2026"
+maint defect D001 --severity major [--source TEXT]   change a defect's severity or source
 maint retype P-INTR01 EXTR [--date D]   another type: a new ID, the old one still works
 maint consumables P-HVAC02 "Furnace filter: 16x25x1 MERV 8"   what it replaces each time (reported to HA)
 maint link R004 P-EXTR01 / maint unlink R004 P-EXTR01   related items list each other
@@ -390,6 +414,7 @@ maint complete P-HVAC02 --part "Main filter=2026-11-07" --part "AUX filter=skipp
                                             parts with their own seasons: what was replaced, when
 maint replaced P-HVAC02 "Main filter"       a part changed between rounds
 maint defer R011 / maint delay R015 --until 04/15/27 / maint resume R011
+maint close D001 [--log "Mason sealed it"]  close a defect (the note prints on the Defects report)
 maint correct ID log|event|origin|enclosure [N] ...   see "Correcting mistakes"
 maint rename R006 "Kitchen Circuit Upgrade"
 maint enclose R006 permit.pdf --title "Electrical permit"
@@ -398,6 +423,7 @@ maint note "  - Wall cleat added"                 (two spaces = sub-bullet)
 
 maint report [--date D] [--sheets all|changed|none] [--enclosures new|all|none] [--tex]   preview only
 maint issue  [--date D] [...same options]   saves the PDF in reports/ and starts the next period
+maint defects [--all] [--enclosures none|all] [--tex]   the Defects report (not stored)
 maint backup                            push the git history to its remote
 maint serve [--host H] [--port 8099]    run the web page
 ```
@@ -497,18 +523,6 @@ keeps an update safe:
 
 ## Roadmap
 
-Done: the core (data format, rules, LaTeX packet, CLI, checks, versioning),
-the web page, the Home Assistant add-on, seasonal checklists, backdated
-reports, consumables over MQTT, links between items, the phone layout, and
-made-up test data so the repository can be shared.
+See [docs/roadmap.md](docs/roadmap.md): what's next, what's deferred and what
+was decided against.
 
-**Next: 1.0**, published to git repositories as a formal release.
-
-**Deferred** (not needed now): automation. An HA automation would run `issue`
-every other Sunday and send a notification with the PDF, or an alert if
-`check` fails. Sensors would give due and overdue counts, and it could print
-directly.
-
-**Decided against**: schedules driven by usage (e.g. furnace run-hours);
-data only flows out to Home Assistant. Backups: Home Assistant's own are
-enough.

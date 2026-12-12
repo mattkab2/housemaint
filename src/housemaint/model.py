@@ -15,6 +15,7 @@ One item is stored as one JSON file, e.g. items/Q003.json:
       "consumables": [{"name": "Furnace filter", "part": "16x25x1 MERV 8",
                        "seasons": ["fall"]}],  # P items, optional; seasons optional
       "related": ["P-EXTR01"],                # linked items, optional (both link each other)
+      "severity": "hazard", "source": "...",  # D items only
       "log": [{"date": "2026-06-07", "entry": "Planned a circuit to the garden shed"}],
       "history": [{"date": "2026-10-04", "event": "completed"}]
     }
@@ -26,6 +27,8 @@ Home Assistant (see ha.py). A seasonal task's part may list its own seasons,
 among the task's: it is due only in those rounds (a yearly water panel in a
 spring-and-fall filter task). Without them it's due every round. `related` lists the items this one
 is linked to; a link is always recorded on both items (see actions.link).
+A defect (D item) has a `severity` (hazard, major or minor) and optionally
+a `source` saying how it was found; it never appears on the biweekly report.
 `log` is the human-written log printed on the sheet. `history` holds the
 machine events (completed, renamed, status, ...) that, together with the log,
 drive the Evolution column. Both are append-only, except for corrections,
@@ -43,10 +46,10 @@ from . import seasons as S
 from .dates import from_iso, short, to_iso
 from .schedule import Schedule, Seasonal
 
-# R and Q items: the letter and a number (R001). Ongoing (P) items: "P-", a
+# R, Q and D items: the letter and a number (R001). Ongoing (P) items: "P-", a
 # four-letter type and a number within that type (P-HVAC01), so tasks of one
 # type sort together.
-ID_RE = re.compile(r"^(?:([RQ])(\d{3,})|P-([A-Z]{4})(\d{2,}))$")
+ID_RE = re.compile(r"^(?:([RQD])(\d{3,})|P-([A-Z]{4})(\d{2,}))$")
 
 # The types of ongoing task; config.json's "ongoing_types" can replace them.
 ONGOING_TYPES = {
@@ -62,33 +65,47 @@ def make_id(prefix: str, number: int, type_code: str = "") -> str:
 
 @dataclass(frozen=True)
 class Category:
-    """One of the three item categories."""
+    """One of the four item categories."""
     prefix: str
-    name: str         # section heading on the summary page
-    last_column: str  # heading of the fourth column (see Item.last_cell)
+    name: str             # section heading on the summary page
+    last_column: str      # heading of the fourth column (see Item.last_cell)
+    biweekly: bool = True  # listed on the biweekly report (defects aren't)
 
 
 CATEGORIES = {
     "R": Category("R", "Corrective Maintenance", "Origin Date"),
     "Q": Category("Q", "Proactive Maintenance", "Origin Date"),
     "P": Category("P", "Ongoing Maintenance", "Scheduling"),
+    "D": Category("D", "Defects", "Severity", biweekly=False),
 }
 
 _CATEGORY_ALIASES = {
     "r": "R", "corrective": "R", "repair": "R", "repairs": "R",
     "q": "Q", "proactive": "Q", "improvement": "Q", "improvements": "Q",
     "p": "P", "ongoing": "P", "preventative": "P", "preventive": "P", "seasonal": "P",
+    "d": "D", "defect": "D", "defects": "D",
 }
+
+# A defect's severity, most serious first (the Defects report sorts by it).
+SEVERITIES = {"hazard": "Hazard", "major": "Major", "minor": "Minor"}
 
 
 def category_prefix(name: str) -> str:
-    """'corrective', 'r', 'improvements', ... -> 'R' / 'Q' / 'P'."""
+    """'corrective', 'r', 'improvements', ... -> 'R' / 'Q' / 'P' / 'D'."""
     try:
         return _CATEGORY_ALIASES[name.strip().lower()]
     except KeyError:
         raise ValueError(
-            f"Unknown category {name!r}: use R (corrective), Q (proactive) or P (ongoing)"
+            f"Unknown category {name!r}: use R (corrective), Q (proactive), P (ongoing) or D (defect)"
         ) from None
+
+
+def normalize_severity(text: str) -> str:
+    """'Hazard', ' MINOR ' -> 'hazard', 'minor'."""
+    key = text.strip().lower()
+    if key not in SEVERITIES:
+        raise ValueError(f"Unknown severity {text!r}: use hazard, major or minor")
+    return key
 
 
 # Statuses a recurring (P) task can have during its current round.
@@ -97,8 +114,9 @@ CYCLE_STATUSES = {"scheduling": "Scheduling", "in_progress": "In Progress"}
 # Machine events kept in an item's history.
 #   created     the item was added to the tracker after its origin date; it is
 #               listed (as "Created") from this date rather than from its origin
-#   completed   item done (R/Q: closes it; P: closes the current round);
-#               optional {"result": "one-line outcome"} for the past-rounds table;
+#   completed   item done (R/Q: closes it; D: closed; P: closes the current round);
+#               optional {"result": "one-line outcome"} (P: for the past-rounds
+#               table; D: the closing note on the Defects report);
 #               P items with consumables, optional {"parts": {name: "YYYY-MM-DD"
 #               or "skipped"}}: which parts were replaced (and when) or skipped.
 #               Without it, every part due in the round counts as replaced that day
@@ -108,7 +126,8 @@ CYCLE_STATUSES = {"scheduling": "Scheduling", "in_progress": "In Progress"}
 #   reopened    undoes the most recent completed/cancelled (P: or skipped)
 #   renamed     title changed; {"from": old title}
 #   status      P round status; {"status": "scheduling" | "in_progress"}
-#   updated     comments, next steps, procedure, reference or enclosures edited
+#   updated     comments, next steps, procedure, reference, enclosures,
+#               severity or source edited; {"field": name}
 #   imported    carried over from the LibreOffice system; {"evolution": label}
 #   skipped     P only: closes the current round without doing it; optional {"result": reason}
 #   deferred    off the report indefinitely (P items stop repeating) until resumed
@@ -210,7 +229,7 @@ TEXT_FIELDS = {"comments": "Comments", "next_steps": "Next steps",
 
 @dataclass
 class Item:
-    """A maintenance item: R (corrective), Q (proactive) or P (ongoing)."""
+    """A maintenance item: R (corrective), Q (proactive), P (ongoing) or D (defect)."""
     id: str
     title: str
     origin: date | None = None
@@ -222,29 +241,36 @@ class Item:
     enclosures: list[Enclosure] = field(default_factory=list)
     consumables: list[dict] = field(default_factory=list)  # [{"name": ..., "part": ...}]
     related: list[str] = field(default_factory=list)       # IDs of linked items
+    severity: str = ""                                     # D items: a SEVERITIES key
+    source: str = ""                                       # D items: how it was found
     log: list[LogEntry] = field(default_factory=list)
     history: list[Event] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        """Validate the ID and title, and that only P items have a schedule."""
+        """Validate the ID and title, that only P items have a schedule, and
+        that defects, and only they, have a severity."""
         if not ID_RE.match(self.id):
-            raise ValueError(f"Bad item ID {self.id!r}: expected R001, Q001 or P-HVAC01")
+            raise ValueError(f"Bad item ID {self.id!r}: expected R001, Q001, D001 or P-HVAC01")
         if not self.title or not self.title.strip():
             raise ValueError(f"{self.id}: title is empty")
         if self.recurring != (self.schedule is not None):
             raise ValueError(f"{self.id}: ongoing (P) items need a schedule, and only they have one")
         if self.schedule:
             self._check_part_seasons(self.schedule)
+        if self.defect and self.severity not in SEVERITIES:
+            raise ValueError(f"{self.id}: a defect needs a severity (hazard, major or minor)")
+        if not self.defect and (self.severity or self.source):
+            raise ValueError(f"{self.id}: only defects (D items) have a severity and source")
 
     # -- identity ---------------------------------------------------------
     @property
     def prefix(self) -> str:
-        """'R', 'Q' or 'P'."""
+        """'R', 'Q', 'P' or 'D'."""
         return self.id[0]
 
     @property
     def type_code(self) -> str:
-        """P items: the four-letter type ('HVAC'); '' for R and Q."""
+        """P items: the four-letter type ('HVAC'); '' for the others."""
         return self.id[2:6] if self.recurring else ""
 
     @property
@@ -254,8 +280,8 @@ class Item:
 
     @property
     def sort_key(self) -> tuple:
-        """R, then Q, then P; P items by type, then number."""
-        return "RQP".index(self.prefix), self.type_code, self.number
+        """R, then Q, then P, then D; P items by type, then number."""
+        return "RQPD".index(self.prefix), self.type_code, self.number
 
     @property
     def category(self) -> Category:
@@ -268,6 +294,15 @@ class Item:
         return self.prefix == "P"
 
     @property
+    def defect(self) -> bool:
+        """True for defects (D items)."""
+        return self.prefix == "D"
+
+    def closed_word(self, kind: str) -> str:
+        """How a closing event reads: 'Completed', 'Cancelled'; a defect is 'Closed'."""
+        return "Closed" if self.defect and kind == "completed" else kind.capitalize()
+
+    @property
     def task_schedule(self) -> Schedule:
         """The schedule of an ongoing (P) item, which always has one."""
         if self.schedule is None:
@@ -276,8 +311,10 @@ class Item:
 
     @property
     def last_cell(self) -> str:
-        """The summary table's fourth cell: the origin date (R/Q) or the
-        short schedule (P: 'Fa/Sp', 'Every 90d')."""
+        """The summary table's fourth cell: the origin date (R/Q), the
+        short schedule (P: 'Fa/Sp', 'Every 90d') or the severity (D)."""
+        if self.defect:
+            return SEVERITIES[self.severity]
         return self.schedule.code if self.schedule else short(self.origin)
 
     # -- ordered views ----------------------------------------------------
@@ -343,6 +380,16 @@ class Item:
         if text != getattr(self, name):
             setattr(self, name, text)
             self.add_event(when, "updated", field=name)
+
+    def set_defect(self, severity: str, source: str, when: date) -> None:
+        """Change a defect's severity and source, recording an "updated" event
+        for each that changed."""
+        if not self.defect:
+            raise ValueError(f"{self.id} is not a defect (D item); only those have a severity")
+        for name, value in (("severity", normalize_severity(severity)), ("source", source.strip())):
+            if value != getattr(self, name):
+                setattr(self, name, value)
+                self.add_event(when, "updated", field=name)
 
     def set_consumables(self, text: str, when: date) -> None:
         """Replace the consumables from lines like "Furnace filter: 16x25x1 MERV 8"
@@ -507,6 +554,7 @@ class Item:
             "enclosures": [e.to_dict() for e in self.enclosures],
             **({"consumables": self.consumables} if self.consumables else {}),
             **({"related": self.related} if self.related else {}),
+            **({"severity": self.severity, "source": self.source} if self.defect else {}),
             "log": [e.to_dict() for e in self.log],
             "history": [e.to_dict() for e in self.history],
         }
@@ -525,6 +573,8 @@ class Item:
                           **({"seasons": list(c["seasons"])} if c.get("seasons") else {})}
                          for c in d.get("consumables", [])],
             related=list(d.get("related", [])),
+            severity=d.get("severity", ""),
+            source=d.get("source", ""),
             log=[LogEntry.from_dict(e) for e in d.get("log", [])],
             history=[Event.from_dict(e) for e in d.get("history", [])],
         )

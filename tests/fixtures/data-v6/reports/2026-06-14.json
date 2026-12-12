@@ -1,0 +1,78 @@
+{
+  "date": "2026-06-14",
+  "notes": "- Weatherstrip done. Basement door still sticks (deferred)\n- Water heater quoted; decide before summer",
+  "issued": "2026-06-14T00:00:00",
+  "pdf": null,
+  "rows": [
+    {
+      "id": "R001",
+      "title": "Replace Front Door Weatherstrip",
+      "evolution": "Completed",
+      "last": "05/26/2026",
+      "overdue": false
+    },
+    {
+      "id": "R002",
+      "title": "Patch Foundation Crack",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R003",
+      "title": "Inspect Attic Ventilation",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R004",
+      "title": "Regrade Window Well",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R006",
+      "title": "Trace Tripping Kitchen Outlet",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R007",
+      "title": "Replace Hallway Light Fixtures",
+      "evolution": "Updated",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R008",
+      "title": "Fix Running Faucet",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R009",
+      "title": "Downspout Extensions",
+      "evolution": "Created",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "Q001",
+      "title": "Whole-House Fan",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "Q002",
+      "title": "Heat Pump Water Heater",
+      "evolution": "Quoted",
+      "last": "05/26/2026",
+      "overdue": false
+    }
+  ]
+}

@@ -7,7 +7,7 @@ the owner likes to work.
 ## What this is
 
 `housemaint` tracks a house's maintenance and prints a biweekly report. It
-replaced a set of LibreOffice documents. Three categories:
+replaced a set of LibreOffice documents. Four categories:
 
 - **R** corrective (repairs): `R001`, `R002`, ...
 - **Q** proactive (improvements): `Q001`, ...
@@ -15,6 +15,10 @@ replaced a set of LibreOffice documents. Three categories:
   the type, e.g. `P-HVAC01`. Types (`ongoing_types` in config): APPL, ELEC,
   EXTR, HVAC, INTR, PLMB, SAFE, YARD. Sprinkler work counts as PLMB. Items sort
   on the whole ID, which groups the types without explicit subheadings.
+- **D** defects: `D001`, ... Known problems on file, with `severity` (hazard,
+  major, minor) and `source`. Never on the biweekly report
+  (`Category.biweekly`); only closed (a `completed` event, shown "Closed") or
+  reopened. The Defects report (`render.build_defects`) prints them on request.
 
 The output is a LaTeX PDF: a landscape summary page, then a portrait
 "Maintenance Tracking Form" per item. There is a CLI (`maint`) and a
@@ -42,6 +46,7 @@ src/housemaint/
   push.py      Copy on GitHub: daily push of the data folder with a deploy key (Pusher)
   export.py    export/status.json, each item's derived status for readers of the copy
   addon.py     add-on start-up, Supervisor API, --self-test
+docs/roadmap.md   next releases (agreed and proposed), deferred, decided against
 addon/         config.yaml, Dockerfile, requirements.txt (exact pins), DOCS.md, CHANGELOG.md, fetch_fonts.py
 repository.yaml   makes the repository a Home Assistant add-on repository
 tests/         unittest; fixtures/ and golden/ are a made-up house (see below)
@@ -77,8 +82,8 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
 - `linked`/`unlinked` and `corrected` events never affect the report.
 - **As-needed** tasks open a round on a status event or a completion; their
   deadline is `NEVER` (date.max), label "Needed".
-- **Data format** is versioned (currently 5: 1 imported, 2 typed P IDs,
-  3 consumables, 4 links, 5 part seasons). Any new stored field means: raise
+- **Data format** is versioned (currently 6: 1 imported, 2 typed P IDs,
+  3 consumables, 4 links, 5 part seasons, 6 defects). Any new stored field means: raise
   `DATA_VERSION`, add a migration (a no-op lambda is fine for an optional field, so older
   code refuses the data instead of silently dropping the field), freeze a
   fixture `tests/fixtures/data-vN` by copying the newest fixture and letting
@@ -103,7 +108,8 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
   texmf-dist-latexextra (~350 MB).
 - **Seasonal checklist:** calendar-scheduled P tasks due in the next occurrence
   of the chosen season, a line per due date and a sheet per occurrence; built
-  on request, never stored.
+  on request, never stored. It and the Defects report share the template's
+  `cover` block (`render._cover_packet`).
 
 ## Web page rules
 
@@ -196,9 +202,7 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
 - Links: one kind, "related", symmetric; shown in the panel and on sheets.
 - HA backups are the backup; the GitHub copy (above) exists so other programs
   can read the data, and happens to be off the Pi too.
-- Deferred: automation (scheduled issuing, notifications with the PDF,
-  check-failure alerts, due/overdue count sensors, direct printing).
-- Decided against: schedules driven by usage (e.g. furnace run-hours).
+- Deferred, decided against, and what's next: docs/roadmap.md.
 - Paper attachments and starter P tasks are added by the owner through the web page.
 
 ## How the owner likes to work

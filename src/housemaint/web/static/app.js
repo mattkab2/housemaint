@@ -52,6 +52,7 @@
   // Item actions share one dialog; the button says which verb.
   var VERBS = {
     complete: ["Complete", "Note for the log (optional; for a recurring task it's also the round's result)"],
+    close: ["Close defect", "Closing note (optional; printed on the Defects report)"],
     skip: ["Skip this round", "Reason (optional)"],
     defer: ["Defer", "Reason (optional)"],
     delay: ["Delay", "Reason (optional)"],

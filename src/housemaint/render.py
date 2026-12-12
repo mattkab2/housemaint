@@ -1,4 +1,5 @@
-"""Render the biweekly packet (summary page(s) + item sheets) to LaTeX and PDF.
+"""Render the biweekly packet (summary page(s) + item sheets), the seasonal
+checklist and the Defects report to LaTeX and PDF.
 
 Only a small set of LaTeX packages is used, all from TeX Live's base,
 "latex-recommended" and "fonts-recommended" sets: geometry, fontenc,
@@ -21,9 +22,18 @@ from pathlib import Path
 import jinja2
 
 from .dates import long, short
-from .engine import PastRound, Row, Summary, build_summary, season_checklist
+from .engine import (
+    PastRound,
+    Row,
+    Summary,
+    build_summary,
+    closing_note,
+    defect_rows,
+    season_checklist,
+)
 from .latex import rich, tex
 from .layout import TableRow, paginate
+from .model import SEVERITIES
 from .store import Store
 
 # Enclosures that can be printed. Markdown is rendered to a PDF first (see _markdown_pdf).
@@ -81,8 +91,13 @@ def _procedure_steps(text: str) -> list[str]:
 
 
 def _sheet_meta(row: Row) -> str:
-    """The line under the sheet header: schedule and round, closing date, pause."""
+    """The line under the sheet header: schedule and round, or severity and
+    source; closing date; pause."""
     item, parts = row.item, []
+    if item.defect:
+        parts.append(f"\\textbf{{Severity:}} {SEVERITIES[item.severity]}")
+        if item.source:
+            parts.append(f"\\textbf{{Source:}} {tex(item.source)}")
     if item.recurring:
         parts.append(f"\\textbf{{Schedule:}} {tex(item.task_schedule.describe())}")
         if row.round:
@@ -204,7 +219,7 @@ def build_packet(store: Store, d: date, sheets: str | None = None,
     source = _template().render(
         title=f"Biweekly Maintenance Record {long(d)}",
         qr=any(s["qr"] for s in sheet_ctx),
-        checklist=None,
+        cover=None,
         footer=f"Report {long(d)}",
         date=long(d),
         pages=paginate(summary.sections, cells),
@@ -215,25 +230,74 @@ def build_packet(store: Store, d: date, sheets: str | None = None,
     return Packet(source, attachments)
 
 
+def _cover_packet(store: Store, today: date, rows: list[Row], attach: str, cover: dict,
+                  cells: list[list[str]], title: str, footer: str) -> Packet:
+    """A cover page (`cover`: its titlebar, heading, right, blurb, empty, spec,
+    header, stretch and foot) with a table of `cells`, then a sheet per row."""
+    cfg = store.config()
+    sheets, attachments = [], []
+    for n, row in enumerate(rows, 1):
+        ctx, att = _sheet(row, store, cfg, (today, today), attach)
+        ctx["label"] = f"sheetend:{row.item.id}:{n}"  # a task due twice gets two sheets
+        sheets.append(ctx)
+        attachments += att
+    ncols = len(cells[0]) if cells else cover["header"].count("&") + 1
+    source = _template().render(
+        title=title, date=long(today), pages=[], any_overdue=False, notes="", sheets=sheets,
+        qr=any(s["qr"] for s in sheets), footer=footer,
+        cover={**cover, "rows": _shaded(cells + [None] * 3), "rows_filled": bool(rows), "ncols": ncols},
+    )
+    return Packet(source, attachments)
+
+
 def build_checklist(store: Store, season: str, today: date) -> Packet:
     """The seasonal checklist's LaTeX: a cover listing every scheduled ongoing
     task due in the next `season` (the current one if we're in it), then a sheet
     for each listing. Nothing is stored; it's a paper aid."""
-    cfg = store.config()
     occ, rows = season_checklist(store, season, today)
-    sheets = []
-    for n, row in enumerate(rows, 1):
-        ctx, _ = _sheet(row, store, cfg, (today, today), attach="none")
-        ctx["label"] = f"sheetend:{row.item.id}:{n}"  # a task due twice gets two sheets
-        sheets.append(ctx)
     cells = [["\\tickbox", f"\\mbox{{{r.item.id}}}", tex(r.item.title), tex(r.evolution), "", ""] for r in rows]
-    source = _template().render(
-        title=f"Seasonal Maintenance Checklist {occ.label}", date=long(today), pages=[], any_overdue=False,
-        notes="", sheets=sheets, qr=any(s["qr"] for s in sheets), footer=f"{tex(occ.label)} checklist",
-        checklist={"season": tex(occ.label), "dates": f"{long(occ.start)} -- {long(occ.end)}",
-                   "rows": _shaded(cells + [None] * 3), "rows_filled": bool(rows)},
-    )
-    return Packet(source)
+    season_tex = tex(occ.label)
+    cover = {"titlebar": "Seasonal Maintenance Checklist", "heading": season_tex,
+             "right": f"{long(occ.start)} -- {long(occ.end)}",
+             "blurb": f"Every scheduled ongoing task due this season, as of {long(today)}; "
+                      "its tracking sheet follows.",
+             "empty": "Nothing is scheduled for this season.",
+             "spec": "|c|L{0.75in}|L{\\dimexpr\\linewidth-0.5in-0.3in-0.75in-0.8in-0.85in-0.7in"
+                     "-12\\tabcolsep-7\\arrayrulewidth\\relax}|L{0.8in}|L{0.85in}|L{0.7in}|",
+             "header": " & Item & Title & Due & Date done & Initials", "stretch": "1.7",
+             "foot": f"\\textbf{{{season_tex}}}\\enspace checklist"}
+    return _cover_packet(store, today, rows, "none", cover, cells,
+                         f"Seasonal Maintenance Checklist {occ.label}", f"{season_tex} checklist")
+
+
+def build_defects(store: Store, today: date, include_closed: bool = False, enclosures: str = "none") -> Packet:
+    """The Defects report's LaTeX: a cover listing every open defect, most
+    serious first (closed ones after, with `include_closed`), then each one's
+    sheet with its enclosures (`enclosures`: all or none). Never stored."""
+    if enclosures not in ("all", "none"):
+        raise ValueError(f"enclosures must be all or none (got {enclosures!r})")
+    rows = defect_rows(store, today, include_closed)
+
+    def status(r: Row) -> str:
+        """Open, or Closed with its date and note."""
+        if r.closed_on is None:
+            return r.evolution
+        note = closing_note(r.item, r.closed_on)
+        return f"{r.evolution} {short(r.closed_on)}" + (f": {tex(note)}" if note else "")
+
+    cells = [[f"\\mbox{{{r.item.id}}}", tex(r.item.title), SEVERITIES[r.item.severity], short(r.item.origin),
+              tex(r.item.source), status(r)] for r in rows]
+    cover = {"titlebar": "Known Defects", "heading": "All defects" if include_closed else "Open defects",
+             "right": long(today),
+             "blurb": ("Every defect on file, open ones first, most serious first" if include_closed
+                       else "Every open defect, most serious first") + "; its tracking sheet follows.",
+             "empty": "No defects are recorded." if include_closed else "No open defects are recorded.",
+             "spec": "|L{0.6in}|L{\\dimexpr\\linewidth-0.5in-0.6in-0.65in-0.75in-1.3in-1.5in"
+                     "-12\\tabcolsep-7\\arrayrulewidth\\relax}|L{0.65in}|L{0.75in}|L{1.3in}|L{1.5in}|",
+             "header": "Item & Title & Severity & Found & Source & Status", "stretch": "1.3",
+             "foot": "\\textbf{Defects}\\enspace report"}
+    return _cover_packet(store, today, rows, enclosures, cover, cells, f"Known Defects {long(today)}",
+                         "Defects report")
 
 
 def render_pdf(store: Store, d: date, sheets: str | None = None, enclosures: str | None = None,

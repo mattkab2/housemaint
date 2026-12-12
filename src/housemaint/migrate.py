@@ -31,6 +31,7 @@ Formats:
     5  consumables may have their own seasons; completions may list the parts
        replaced, and "replaced" events record parts changed between rounds.
        Nothing to convert, as for 3.
+    6  defects: D items, with "severity" and "source". Nothing to convert, as for 3.
 """
 
 from __future__ import annotations
@@ -45,7 +46,7 @@ from pathlib import Path
 from .model import make_id
 from .store import Store, _dump, _write_atomic, renumber_files
 
-DATA_VERSION = 5
+DATA_VERSION = 6
 
 # Words in a title that suggest an ongoing task's type, tried in this order.
 _TYPE_WORDS = [
@@ -106,6 +107,7 @@ MIGRATIONS: dict[int, Callable[[Path], list[str] | None]] = {
     2: lambda root: [],  # consumables are a new, optional field
     3: lambda root: [],  # so are links
     4: lambda root: [],  # and part seasons, completion parts, "replaced" events
+    5: lambda root: [],  # and defects
 }
 
 SNAPSHOTS_KEPT = 3
