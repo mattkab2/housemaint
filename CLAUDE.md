@@ -50,11 +50,18 @@ tests/         unittest; fixtures/ and golden/ are a made-up house (see below)
 ## Commands
 
 ```
-pip install -e ".[web]"
-PYTHONPATH=src python -W error::ResourceWarning -m unittest discover -s tests   # all tests
-PYTHONPATH=src python -m housemaint.addon --self-test       # what the image build runs
-PYTHONPATH=src python tests/test_upgrade.py --update-golden # only when a printout change is intended; review the diff
+poetry install --all-extras                                  # the environment: web extra, mypy, ruff
+poetry run python -W error::ResourceWarning -m unittest discover -s tests   # all tests
+poetry run python -m housemaint.addon --self-test           # what the image build runs
+poetry run python tests/test_upgrade.py --update-golden     # only when a printout change is intended; review the diff
+poetry run ruff check .                                     # lint (default rules)
+poetry run mypy                                             # type check (settings in pyproject.toml)
 ```
+
+Tests, ruff and mypy clean before done. Add dependencies with `poetry add`
+(dev tools: `--group dev`), never by editing the lists. The image installs
+`addon/requirements.txt`, not the lock: after changing a runtime dependency,
+set its pins to the versions in `poetry.lock` (a test checks they agree).
 
 Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselves when those are missing.
 
@@ -142,7 +149,7 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
 
 ## Release procedure
 
-1. Tests pass.
+1. Tests pass; ruff and mypy are clean.
 2. Same version in `pyproject.toml`, `src/housemaint/__init__.py`,
    `addon/config.yaml` and the Dockerfile's `BUILD_VERSION` default (tests
    enforce it); new section at the top of `addon/CHANGELOG.md`.

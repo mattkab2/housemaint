@@ -1,6 +1,6 @@
 [build-system]
-requires = ["setuptools>=64"]
-build-backend = "setuptools.build_meta"
+requires = ["poetry-core>=2.0"]
+build-backend = "poetry.core.masonry.api"
 
 [project]
 name = "housemaint"
@@ -11,13 +11,26 @@ requires-python = ">=3.11"
 dependencies = ["jinja2>=3.0"]
 
 [project.optional-dependencies]
-web = ["flask>=3.0"]
+web = ["flask>=3.0", "waitress (>=3.0.2,<4.0.0)"]
 
 [project.scripts]
 maint = "housemaint.cli:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.poetry]
+# Everything under src/housemaint that git tracks, templates and static files included.
+packages = [{ include = "housemaint", from = "src" }]
 
-[tool.setuptools.package-data]
-housemaint = ["templates/*.tex", "templates/*.sty", "web/templates/*.html", "web/static/*", "web/static/fonts/*"]
+[dependency-groups]
+dev = [
+    "mypy (>=2.4.1,<3.0.0)",
+    "ruff (>=0.17.7,<0.18.0)",
+    "types-waitress (>=3.0.1.20261202,<4.0.0.0)"
+]
+
+[tool.ruff]
+src = ["src", "tests"]
+
+[tool.mypy]
+files = ["src"]
+check_untyped_defs = true
+warn_unused_ignores = true

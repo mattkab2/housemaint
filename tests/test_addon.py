@@ -222,6 +222,16 @@ class PackagingTests(unittest.TestCase):
             if line and not line.startswith("#"):
                 self.assertIn("==", line)                                  # exact versions only
 
+    def test_image_pins_match_the_lock(self):
+        """The image installs requirements.txt; the tests run on poetry.lock: the same versions."""
+        import tomllib
+        with (ROOT / "poetry.lock").open("rb") as fh:
+            locked = {p["name"].lower(): p["version"] for p in tomllib.load(fh)["package"]}
+        for line in (ROOT / "addon" / "requirements.txt").read_text().splitlines():
+            if line and not line.startswith("#"):
+                name, version = line.split("==")
+                self.assertEqual(locked.get(name.lower()), version, name)
+
     def test_repository_has_what_home_assistant_reads(self):
         self.assertTrue((ROOT / "repository.yaml").exists())
         for name in ("config.yaml", "Dockerfile", "requirements.txt", "fetch_fonts.py", "DOCS.md",

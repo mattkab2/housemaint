@@ -201,7 +201,7 @@ The engine reproduces every old summary from this.
 ## Web page
 
 `maint serve` runs it at http://127.0.0.1:8099 (`--host 0.0.0.0` to reach it
-from other machines). It needs Flask: `pip install -e ".[web]"`. It has four
+from other machines). It needs Flask: `pip install -e ".[web]"` (or `poetry install --all-extras`). It has four
 pages, with **New item** (or the `N` key) on all of them:
 
 - **Overview**: the live version of the next report. Click a row to open the
@@ -355,7 +355,8 @@ entities.
 
 ## Commands
 
-Install with `pip install -e .` (Python 3.11+). PDFs need `pdflatex`: TeX
+Install with `pip install -e .` (Python 3.11+), or for development
+`poetry install --all-extras`, which also brings mypy and ruff. PDFs need `pdflatex`: TeX
 Live on Linux, MiKTeX on Windows. Printing Markdown enclosures also needs
 `lualatex` and the `markdown` package (see *LaTeX*). Run from the project folder, or point
 `--data` / `HOUSEMAINT_DATA` at the data folder.
@@ -436,7 +437,8 @@ with LaTeX braces.
 
 ## Tests
 
-`python -m unittest discover -s tests` (or `pytest`). They cover:
+`poetry run python -m unittest discover -s tests` (or plain `python -m
+unittest discover -s tests` with the package installed). They cover:
 - season boundaries and all four schedule types, including early notice
 - the Evolution, overdue and round-history rules
 - skipping, deferring, delaying and resuming
@@ -479,7 +481,7 @@ keeps an update safe:
    `tests/fixtures/` (one per past data format, all made up) and compares
    the listings and LaTeX for fixed dates with `tests/golden/`.
 2. If the printout changed on purpose, run
-   `PYTHONPATH=src python tests/test_upgrade.py --update-golden` and review
+   `poetry run python tests/test_upgrade.py --update-golden` and review
    the diff in `tests/golden/` before committing it.
 3. If the stored format changed, raise `DATA_VERSION` in
    `src/housemaint/migrate.py`, add the migration (rules in that file), and
