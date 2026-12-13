@@ -25,8 +25,7 @@ follows each release.
 
 ## Deferred
 
-- Automation: issue the report every other Sunday and send a notification
-  with the PDF; print directly.
+- Print the report directly from the web page.
 - Counts to Home Assistant: due, overdue and open-defect counts and the
   `check` result over MQTT (2026-12-12: not needed now).
 - Bulk entry of defects from a list (an inspection report's findings). Add
@@ -34,6 +33,9 @@ follows each release.
 
 ## Decided against
 
+- Issuing the report automatically and sending it as a notification
+  (2026-12-13): producing the report is a manual step, so a notification
+  adds nothing.
 - Schedules driven by usage (e.g. furnace run-hours); data only flows out
   to Home Assistant.
 - Backups beyond Home Assistant's own and the Copy on GitHub.
