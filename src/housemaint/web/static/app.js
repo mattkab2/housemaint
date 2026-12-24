@@ -1,6 +1,6 @@
 // Small enhancements over server-rendered pages: dialogs, fields that show for
-// one choice only, copy buttons, clickable rows, keyboard shortcuts, and keeping
-// the scroll position when a form reloads the page.
+// one choice only, one Save for the notes, copy buttons, clickable rows, keyboard
+// shortcuts, and keeping the scroll position when a form reloads the page.
 (function () {
   "use strict";
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -87,6 +87,7 @@
       form.elements.result.value = d.result || "";
       form.elements.until.value = d.until || "";
       form.elements.title.value = d.title || "";
+      form.elements.pages.value = d.pages || "";
       $$("[data-for]", dialog).forEach(function (el) {
         var tags = el.getAttribute("data-for").split(" ");
         var visible = tags.indexOf(what) >= 0
@@ -100,6 +101,21 @@
       openDialog(dialog);
     });
   });
+
+  // The Notes tab has one Save. Only the fields edited here are sent, so a
+  // change someone else saved to another field meanwhile stays; leaving the
+  // page with unsaved edits asks first.
+  var notes = $("#notes-form"), saving = false;
+  if (notes) {
+    var unedited = function (ta) { return ta.value === ta.defaultValue; };
+    notes.addEventListener("submit", function () { saving = true; });
+    notes.addEventListener("formdata", function (ev) {
+      $$("textarea", notes).filter(unedited).forEach(function (ta) { ev.formData.delete(ta.name); });
+    });
+    window.addEventListener("beforeunload", function (ev) {
+      if (!saving && !$$("textarea", notes).every(unedited)) { ev.preventDefault(); ev.returnValue = "unsaved"; }
+    });
+  }
 
   // Copy buttons (data-copy="#field"). The page is often served over plain
   // http, where the Clipboard API is missing, so fall back to selecting the text.

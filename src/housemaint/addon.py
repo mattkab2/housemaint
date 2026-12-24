@@ -283,7 +283,7 @@ def self_test() -> int:
         store.save(task)
         store.save(defect)
         sample, warnings = render_pdf(store, d)       # landscape summary, sheets, QR codes
-        store.add_enclosure(item, "sample.pdf", sample, "Sample", d)
+        store.add_enclosure(item, "sample.pdf", sample, "Sample", d, pages="1")
         store.add_enclosure(item, "notes.md", b"# Notes\n\n- [ ] **Task** & 50%\n\n| A | B |\n|---|---|\n| 1 | 2 |\n"
                             b"\n```\ncode\n```\n", "Sample notes", d)
         store.save(item)

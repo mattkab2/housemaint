@@ -82,8 +82,8 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
 - `linked`/`unlinked` and `corrected` events never affect the report.
 - **As-needed** tasks open a round on a status event or a completion; their
   deadline is `NEVER` (date.max), label "Needed".
-- **Data format** is versioned (currently 6: 1 imported, 2 typed P IDs,
-  3 consumables, 4 links, 5 part seasons, 6 defects). Any new stored field means: raise
+- **Data format** is versioned (currently 7: 1 imported, 2 typed P IDs,
+  3 consumables, 4 links, 5 part seasons, 6 defects, 7 enclosure pages). Any new stored field means: raise
   `DATA_VERSION`, add a migration (a no-op lambda is fine for an optional field, so older
   code refuses the data instead of silently dropping the field), freeze a
   fixture `tests/fixtures/data-vN` by copying the newest fixture and letting
@@ -100,6 +100,11 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
   `enclosures: new` (default) prints enclosures added in the window behind
   their sheet; `all` prints those added up to the report date; `none` none.
   The Reports page's drop-downs override both for Preview and Issue.
+- **An enclosure's `pages`** (all, none or a range) go into `\includepdf` as
+  they are, so `Enclosure` validates them on load. A page past the end or an
+  encrypted PDF fails the build and drops every enclosure, so
+  `render.check_pages` (it counts with pdflatex) and `render.pdf_problem`
+  refuse both when the file is attached or changed.
 - **Markdown enclosures** (`.md`) print from the unchanged file: each is built
   on its own with LuaLaTeX and the `markdown` package (`templates/markdown.tex`,
   `render._markdown_pdf`) and included like a PDF. The main report stays on

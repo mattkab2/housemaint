@@ -8,7 +8,7 @@ from pathlib import Path
 
 from housemaint import actions
 from housemaint.engine import evaluate, replay, upcoming
-from housemaint.model import Item
+from housemaint.model import Item, normalize_pages
 from housemaint.schedule import Interval, Seasonal
 from housemaint.store import Store
 
@@ -61,9 +61,35 @@ class ActionTests(unittest.TestCase):
 
     def test_unchanged_text_records_nothing(self):
         actions.create_item(self.store, "R", "Deck", date(2026, 9, 1), today=date(2026, 9, 1))
-        actions.set_text(self.store, "R001", "comments", "Rot at post 3", date(2026, 10, 1))
-        it = actions.set_text(self.store, "R001", "comments", "Rot at post 3\r\n", date(2026, 10, 2))
+        actions.set_texts(self.store, "R001", {"comments": "Rot at post 3"}, date(2026, 10, 1))
+        it = actions.set_texts(self.store, "R001", {"comments": "Rot at post 3\r\n", "reference": "\n"}, date(2026, 10, 2))
         self.assertEqual(len(it.history), 1)
+
+    def test_unprintable_pdfs_are_refused(self):
+        self.store.save(Item("R001", "Deck", date(2026, 9, 1)))
+        for data, why in ((b"not a pdf", "not a valid PDF"), (b"%PDF-1.4 /Encrypt 5 0 R", "encrypted")):
+            with self.assertRaisesRegex(ValueError, f"manual.PDF is .*{why}"):
+                actions.enclose(self.store, "R001", "manual.PDF", data, "", date(2026, 10, 1))
+        self.assertEqual(self.store.get("R001").enclosures, [])
+        self.assertFalse((self.store.enclosures_dir / "R001").exists())
+
+    def test_pages_to_print(self):
+        self.store.save(Item("R001", "Deck", date(2026, 9, 1)))
+        for text, stored in (("", ""), ("All", ""), ("none", "none"), (" 1-3, 7", "1-3,7")):
+            self.assertEqual(normalize_pages(text), stored)
+        for bad in ("0", "3-1", "1-", "-", "a", "1,,2", "1}\\input{x"):
+            with self.assertRaises(ValueError):
+                normalize_pages(bad)
+        when = date(2026, 10, 1)
+        with self.assertRaisesRegex(ValueError, "not a PDF"):
+            actions.enclose(self.store, "R001", "photo.png", b"", "", when, pages="1-2")
+        actions.enclose(self.store, "R001", "photo.png", b"", "", when)
+        self.assertNotIn("pages", self.store.get("R001").to_dict()["enclosures"][0])
+        _, what = actions.correct(self.store, "R001", "enclosure", 1, title="photo", pages="none")
+        self.assertEqual(what, "enclosure 1: pages to print all -> none")
+        self.assertEqual(self.store.get("R001").enclosures[0].pages, "none")
+        with self.assertRaisesRegex(ValueError, "Nothing to change"):
+            actions.correct(self.store, "R001", "enclosure", 1, title="photo", pages="none")
 
     def test_enclose_from_bytes(self):
         actions.create_item(self.store, "R", "Deck", date(2026, 9, 1), today=date(2026, 9, 1))

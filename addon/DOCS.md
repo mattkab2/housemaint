@@ -168,7 +168,8 @@ entities.
 - **enclosures**: which enclosures (PDFs, photos and Markdown files attached to an item) are
   printed behind its sheet. `new` (the default) prints those added since the
   last report; `all` prints every one added up to the report date; `none`
-  prints none. Other files are only listed on the sheet. The Reports page
+  prints none. An enclosure's own **Pages to print** (on the item's Files tab)
+  can limit it to some pages or none. Other files are only listed on the sheet. The Reports page
   starts at this choice and can change it for one report.
 - **git_history**: keep the git history of the data folder (on by default).
 - **mqtt**: report consumables to Home Assistant when the Mosquitto broker app is
@@ -235,7 +236,7 @@ export/status.json         each item's current status (the easy way in, below)
 ```
 
 **Check `data_version` first.** `config.json` carries `data_version`
-(currently 6). A reader should refuse a folder whose `data_version` is newer
+(currently 7). A reader should refuse a folder whose `data_version` is newer
 than the one it was written for: the format may have changed in a way it
 can't see. Older versions are upgraded by the add-on when it starts, so the
 copy is always at the add-on's version.
@@ -246,7 +247,7 @@ rules. It has nothing that changes from day to day, such as days remaining, so
 work those out from `next_due`.
 
 ```json
-{"export_version": 1, "data_version": 6,
+{"export_version": 1, "data_version": 7,
  "items": [{"id": "P-HVAC02", "former_ids": ["P002"], "category": "P",
             "type": "HVAC", "title": "Replace Furnace Filter", "origin": "2026-03-01",
             "status": "open", "status_since": null, "delayed_until": null,
@@ -281,7 +282,8 @@ work those out from `next_due`.
 "annual", "month": 4, "day": 1}` or `{"type": "as_needed"}`, plus
 `notice_days` when set), the text sections `comments`, `next_steps`,
 `procedure` and `reference`, `enclosures` (`title`, `file` under
-`enclosures/`, `added`), `consumables` and `related` (only when there are
+`enclosures/`, `added`, and `pages` to print, `none` or a range such as
+`1-24`, only when not all), `consumables` and `related` (only when there are
 any), `severity` and `source` (defects only), `log` (`date`, `entry`, `by`) and `history`: machine events (`date`,
 `event`, and the event's own fields), such as `completed`, `deferred`,
 `renamed` or `renumbered`. Current status is not stored; it's worked out from

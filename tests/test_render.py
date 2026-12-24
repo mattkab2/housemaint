@@ -6,6 +6,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
+from housemaint import actions
 from housemaint.latex import rich, tex
 from housemaint.model import Item
 from housemaint.render import _procedure_steps, build_packet, compile_pdf, render_pdf
@@ -90,6 +91,26 @@ class CompileTests(unittest.TestCase):
         if not shutil.which("pdfinfo"):
             self.skipTest("pdfinfo not installed; can't count pages")
         self.assertEqual(self._pages(pdf), self._pages(without) + 1)
+
+    def test_only_the_chosen_pages_print(self):
+        src = compile_pdf("\\documentclass{article}\\begin{document}" + "x\\newpage " * 5 + "\\end{document}")
+        self.store.save(Item(id="R001", title="Deck", origin=date(2026, 9, 1)))
+        d = date(2026, 10, 18)
+        with self.assertRaisesRegex(ValueError, "manual.pdf has 5 pages, so it can't print 2-6"):
+            actions.enclose(self.store, "R001", "manual.pdf", src, "", date(2026, 10, 10), pages="2-6")
+        actions.enclose(self.store, "R001", "manual.pdf", src, "", date(2026, 10, 10), pages="1-2,5")
+        packet = build_packet(self.store, d).source
+        self.assertIn("\\includepdf[pages={1-2,5}]{enc-R001-1.pdf}", packet)
+        self.assertIn("attached (pages 1-2,5)", packet)
+        pdf, warnings = render_pdf(self.store, d)
+        without, _ = render_pdf(self.store, d, enclosures="none")
+        self.assertEqual(warnings, [])
+        if shutil.which("pdfinfo"):
+            self.assertEqual(self._pages(pdf), self._pages(without) + 3)
+        with self.assertRaisesRegex(ValueError, "has 5 pages"):
+            actions.correct(self.store, "R001", "enclosure", 1, pages="9")
+        actions.correct(self.store, "R001", "enclosure", 1, pages="none")
+        self.assertNotIn("\\includepdf", build_packet(self.store, d, enclosures="all").source)
 
     def _pages(self, pdf: bytes) -> int:
         path = self.tmp / "count.pdf"

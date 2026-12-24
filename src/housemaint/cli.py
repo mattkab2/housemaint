@@ -137,7 +137,8 @@ def cmd_show(store: Store, a) -> int:
     if item.enclosures:
         print("\nEnclosures:  (`maint correct ID enclosure N`)")
         for n, enc in enumerate(item.enclosures, 1):
-            print(f"  {n:>2}. {enc.title}  [{enc.file}]  {short(enc.added)}")
+            print(f"  {n:>2}. {enc.title}  [{enc.file}]  {short(enc.added)}"
+                  + (f"  (prints: {enc.pages})" if enc.pages else ""))
     if events := item.numbered_events():
         print("\nHistory:  (`maint correct ID event N`)")
         for n, ev in enumerate(events, 1):
@@ -277,7 +278,7 @@ def cmd_correct(store: Store, a) -> int:
     item, what = actions.correct(
         store, a.id, a.what, a.n, when=parse_date(a.date) if a.date else None, text=a.text,
         result=a.result, until=parse_date(a.until) if a.until else None, title=a.title,
-        delete=a.delete, by=BY)
+        pages=a.pages, delete=a.delete, by=BY)
     print(f"{item.id}: {what}")
     return 0
 
@@ -295,7 +296,7 @@ def cmd_set(store: Store, a) -> int:
         text = Path(a.file).read_text(encoding="utf-8")
     else:
         text = sys.stdin.read() if a.text == "-" else (a.text or "")
-    item = actions.set_text(store, a.id, FIELDS[a.field], text, _date(a.date), by=BY)
+    item = actions.set_texts(store, a.id, {FIELDS[a.field]: text}, _date(a.date), by=BY)
     print(f"{item.id}: {a.field} updated")
     return 0
 
@@ -304,7 +305,7 @@ def cmd_enclose(store: Store, a) -> int:
     """Attach a file to an item."""
     path = Path(a.file)
     item, enc = actions.enclose(store, a.id, path.name, path.read_bytes(), a.title or path.stem,
-                                _date(a.date), by=BY)
+                                _date(a.date), by=BY, pages=a.pages)
     print(f"{item.id}: enclosed {enc.file}")
     return 0
 
@@ -481,6 +482,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("--date", {"help": "new date"}), ("--text", {"help": "new log text"}),
         ("--result", {"help": "new result (completed/skipped events)"}),
         ("--until", {"help": "new date for a delay"}), ("--title", {"help": "new enclosure title"}),
+        ("--pages", {"help": "enclosure pages to print: all, none or a range such as 1-24"}),
         ("--delete", _flag("remove it")))
     add("rename", cmd_rename, "change an item's title", "id", "title", when)
     add("set", cmd_set, "replace an item's comments, next steps, procedure or reference",
@@ -488,7 +490,9 @@ def build_parser() -> argparse.ArgumentParser:
         ("text", {"nargs": "?", "help": "new text, or - to read stdin"}),
         ("--file", {"help": "read the text from a file"}), when)
     add("enclose", cmd_enclose, "attach a file (permit, receipt, photo) to an item",
-        "id", "file", "--title", when)
+        "id", "file", "--title",
+        ("--pages", {"default": "", "help": "pages to print: all (default), none (keep on file) or a range such as 1-24"}),
+        when)
     add("note", cmd_note, "add a line to a report's Notes and Comments box",
         ("text", {"help": "start with two spaces and '- ' for a sub-bullet"}),
         ("--report", {"help": "report date (default: next on the cadence)"}))

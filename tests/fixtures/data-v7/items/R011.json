@@ -1,0 +1,55 @@
+{
+  "id": "R011",
+  "title": "Carpenter Ants",
+  "origin": "2026-07-11",
+  "schedule": null,
+  "comments": "Carpenter ants along the kitchen baseboard and near the back door. Bait first; a professional if they come back.",
+  "next_steps": "Check the bait stations weekly.",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-07-11",
+      "entry": "Ants seen along the kitchen baseboard"
+    },
+    {
+      "date": "2026-07-13",
+      "entry": "Bait stations placed"
+    },
+    {
+      "date": "2026-07-26",
+      "entry": "No ants for two weeks"
+    },
+    {
+      "date": "2026-08-22",
+      "entry": "Bait stations removed"
+    },
+    {
+      "date": "2026-09-30",
+      "entry": "Ants seen again near the back door"
+    },
+    {
+      "date": "2026-10-03",
+      "entry": "New bait stations placed by the back door"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-08-23",
+      "event": "completed",
+      "note": "Completed between the 07/26 and 08/23/2026 summaries; exact date not recorded in the old system"
+    },
+    {
+      "date": "2026-09-30",
+      "event": "reopened",
+      "note": "Ants found again in September (day not recorded on the sheet)"
+    },
+    {
+      "date": "2026-10-04",
+      "event": "imported",
+      "evolution": "Updated",
+      "note": "Carried over from the 10/04/2026 LibreOffice summary"
+    }
+  ]
+}

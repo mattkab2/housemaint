@@ -236,13 +236,13 @@ Item & Title & Evolution & << t.last_column >>\\
 \sheetheading{Enclosures:}
 \begin{enumerate}\setlength{\itemsep}{0pt}
 <% for e in s.enclosures %>
-\item << e.title >>\hfill{\sffamily\footnotesize << e.file >><% if e.added %>\quad << e.added >><% endif %><% if e.printed %>\quad\textbf{attached}<% endif %>}
+\item << e.title >>\hfill{\sffamily\footnotesize << e.file >><% if e.added %>\quad << e.added >><% endif %><% if e.printed %>\quad\textbf{attached<% if e.pages %> (pages << e.pages >>)<% endif %>}<% endif %>}
 <% endfor %>
 \end{enumerate}
 <% endif %>
 \par\label{<< s.label >>}
 <% for a in s.attachments %>
-\includepdf[pages=<% if a.kind == "image" %>1<% else %>-<% endif %>]{<< a.name >>}
+\includepdf[pages=<< a.pages >>]{<< a.name >>}
 <% endfor %>
 <% endfor %>
 

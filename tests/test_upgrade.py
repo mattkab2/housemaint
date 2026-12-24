@@ -3,7 +3,7 @@
 tests/fixtures/data-v1 is a frozen data folder in data format 1, as the
 LibreOffice import wrote it: a made-up house whose history has the shape of
 a real one (26 items, eight summaries from the old system, renames, deferrals,
-a reopened item, one enclosure). data-v2 to data-v6 are the same
+a reopened item, one enclosure). data-v2 to data-v7 are the same
 folder as each later format stored it (data-v4 also links R006 and Q003).
 These tests check that the current code reads every one of them cleanly,
 reproduces the old summaries, and prints exactly the reports recorded in

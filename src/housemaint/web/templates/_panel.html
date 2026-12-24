@@ -102,14 +102,14 @@
     </div>
 
     {% elif tab == 'notes' %}
-    {% for name, label in TEXT_FIELDS.items() %}
-    <form method="post" action="{{ url_for('text', item_id=it.id) }}" style="display:grid;gap:6px">
-      <input type="hidden" name="next" value="{{ request.full_path }}"><input type="hidden" name="field" value="{{ name }}">
+    <form id="notes-form" method="post" action="{{ url_for('text', item_id=it.id) }}" style="display:grid;gap:12px">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      {% for name, label in TEXT_FIELDS.items() %}
       <label class="field">{{ label }}{% if name == 'procedure' %} <span class="faint">(one step per line; printed with tick boxes)</span>{% elif name in ('comments', 'next_steps') %} <span class="faint">(for this period)</span>{% endif %}
-        <textarea name="text" rows="{{ 5 if name == 'comments' else 3 }}">{{ it[name] }}</textarea></label>
-      <div><button class="btn small">Save {{ label|lower }}</button></div>
+        <textarea name="{{ name }}" rows="{{ 5 if name == 'comments' else 3 }}">{{ it[name] }}</textarea></label>
+      {% endfor %}
+      <div><button class="btn filled small">Save</button></div>
     </form>
-    {% endfor %}
     <p class="faint small">Lines starting with "- " print as bullets; a blank line starts a new paragraph.</p>
 
     {% elif tab == 'files' %}
@@ -117,14 +117,15 @@
       <input type="hidden" name="next" value="{{ request.full_path }}">
       <input type="file" name="file" multiple required aria-label="Files to attach">
       <div class="row"><input type="text" name="title" placeholder="Title (optional)" class="grow" aria-label="Title"><button class="btn filled small"><svg class="i"><use href="#i-upload"/></svg>Attach</button></div>
-      <span class="faint small">PDFs, photos and Markdown (.md) files print behind the item's sheet: those added this period, unless the Reports page says otherwise.</span>
+      <label class="field">Pages to print <span class="faint">(all, none, or for a PDF a range such as 1-24)</span><input type="text" name="pages" placeholder="all"></label>
+      <span class="faint small">PDFs, photos and Markdown (.md) files print behind the item's sheet: those added this period, unless the Reports page says otherwise. With none, a file is kept but never printed.</span>
     </form>
     <div class="entries">
       {% for e in it.enclosures %}
       <div class="entry">
         <span class="when">{{ e.added|short }}</span>
-        <div><a href="{{ url_for('enclosure', item_id=it.id, n=loop.index) }}" target="_blank">{{ e.title }}</a><div class="by">{{ e.file.split('/')[-1] }}</div></div>
-        <div class="tools"><button class="iconbtn" data-correct="enclosure" data-n="{{ loop.index }}" data-title="{{ e.title }}" aria-label="Edit file"><svg class="i"><use href="#i-edit"/></svg></button></div>
+        <div><a href="{{ url_for('enclosure', item_id=it.id, n=loop.index) }}" target="_blank">{{ e.title }}</a><div class="by">{{ e.file.split('/')[-1] }}{% if e.pages %} · {{ 'not printed' if e.pages == 'none' else 'prints ' ~ e.pages }}{% endif %}</div></div>
+        <div class="tools"><button class="iconbtn" data-correct="enclosure" data-n="{{ loop.index }}" data-title="{{ e.title }}" data-pages="{{ e.pages }}" aria-label="Edit file"><svg class="i"><use href="#i-edit"/></svg></button></div>
       </div>
       {% else %}
       <p class="muted">No files yet. Attach permits, receipts or photos above.</p>
@@ -211,6 +212,7 @@
     <label class="field" data-for="result">Result<input type="text" name="result"></label>
     <label class="field" data-for="until">Back on<input type="date" name="until"></label>
     <label class="field" data-for="enclosure">Title<input type="text" name="title"></label>
+    <label class="field" data-for="enclosure">Pages to print <span class="faint">(all, none, or for a PDF a range such as 1-24)</span><input type="text" name="pages" placeholder="all"></label>
     <p class="faint small" style="margin:0">The change is noted in the item's history; reports already issued stay as printed.</p>
     <div class="actions">
       <button class="btn text danger" name="delete" value="1" data-for="log event enclosure origin" style="margin-right:auto">Delete</button>

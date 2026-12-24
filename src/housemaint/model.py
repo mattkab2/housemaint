@@ -159,6 +159,19 @@ def normalize_status(text: str) -> str:
     return key
 
 
+def normalize_pages(text: str) -> str:
+    """Which pages of an enclosure print, as stored: "" for all, "none", or
+    pages and ranges as pdfpages takes them ('1-3, 7' -> '1-3,7')."""
+    key = "".join(text.split()).lower()
+    if key in ("", "all", "none"):
+        return "" if key == "all" else key
+    for part in key.split(","):
+        m = re.fullmatch(r"([1-9][0-9]*)(?:-([1-9][0-9]*))?", part)
+        if not m or (m[2] and int(m[2]) < int(m[1])):
+            raise ValueError(f"Can't read the pages to print {text!r}: use all, none or a range such as 1-24")
+    return key
+
+
 def _md(d: date | None) -> str:
     """Date as shown in correction notes."""
     return f"{d:%m/%d/%y}" if d else "(none)"
@@ -211,15 +224,21 @@ class Enclosure:
     title: str
     file: str                 # path relative to the data folder's enclosures/
     added: date | None = None
+    pages: str = ""           # pages to print: "" (all), "none" or a range such as "1-24"
+
+    def __post_init__(self) -> None:
+        """Validate the pages, which go into the LaTeX as they are."""
+        self.pages = normalize_pages(self.pages)
 
     def to_dict(self) -> dict:
-        """JSON form."""
-        return {"title": self.title, "file": self.file, "added": to_iso(self.added)}
+        """JSON form ("pages" only when not all of them)."""
+        d = {"title": self.title, "file": self.file, "added": to_iso(self.added)}
+        return {**d, "pages": self.pages} if self.pages else d
 
     @classmethod
     def from_dict(cls, d: dict) -> Enclosure:
         """Inverse of to_dict."""
-        return cls(d["title"], d["file"], from_iso(d.get("added")))
+        return cls(d["title"], d["file"], from_iso(d.get("added")), d.get("pages", ""))
 
 
 # The item's free-text sections, with the labels the sheet and web page use.
@@ -534,13 +553,18 @@ class Item:
         old, self.origin = self.origin, when
         return self.note_correction(today, f"origin {_md(old)} -> {_md(when)}")
 
-    def correct_enclosure_title(self, n: int, title: str | None, today: date) -> str:
-        """Rename enclosure `n`."""
-        if not title:
-            raise ValueError("Give --title or --delete")
+    def correct_enclosure(self, n: int, today: date, *, title: str | None = None,
+                          pages: str | None = None) -> str:
+        """Change the title or the pages to print of enclosure `n`."""
         enc = self.nth(self.enclosures, n, "enclosure")
-        old, enc.title = enc.title, title
-        return self.note_correction(today, f"enclosure {n} title was '{old}'")
+        changes: list[str] = []
+        if title and title != enc.title:
+            changes.append(f"title was '{enc.title}'")
+            enc.title = title
+        if pages is not None and (new := normalize_pages(pages)) != enc.pages:
+            changes.append(f"pages to print {enc.pages or 'all'} -> {new or 'all'}")
+            enc.pages = new
+        return self._corrected(today, f"enclosure {n}", changes, "--title, --pages")
 
     # -- JSON -------------------------------------------------------------
     def to_dict(self) -> dict:

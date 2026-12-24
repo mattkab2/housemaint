@@ -17,10 +17,11 @@ from .model import (
     Enclosure,
     Item,
     category_prefix,
+    normalize_pages,
     normalize_severity,
     normalize_status,
 )
-from .render import render_pdf
+from .render import check_pages, pdf_problem, render_pdf
 from .schedule import Schedule
 from .store import ReportRecord, Store
 
@@ -263,19 +264,31 @@ def set_consumables(store: Store, item_id: str, text: str, when: date, by: str |
                 lambda it: it.set_consumables(text.replace("\r\n", "\n"), when), by)[0]
 
 
-def set_text(store: Store, item_id: str, name: str, text: str, when: date, by: str | None = None) -> Item:
-    """Replace comments, next_steps, procedure or reference."""
-    return edit(store, item_id, f"{name} updated",
-                lambda it: it.set_text(name, text.replace("\r\n", "\n").strip("\n"), when), by)[0]
+def set_texts(store: Store, item_id: str, texts: dict[str, str], when: date, by: str | None = None) -> Item:
+    """Replace any of comments, next_steps, procedure and reference; each one
+    that changed gets its own "updated" event."""
+
+    def mutate(item: Item) -> None:
+        """Set each text."""
+        for name, text in texts.items():
+            item.set_text(name, text.replace("\r\n", "\n").strip("\n"), when)
+
+    return edit(store, item_id, f"{', '.join(texts)} updated", mutate, by)[0]
 
 
 def enclose(store: Store, item_id: str, name: str, data: bytes, title: str, when: date,
-            by: str | None = None) -> tuple[Item, Enclosure]:
-    """Attach a file to an item."""
+            by: str | None = None, pages: str = "") -> tuple[Item, Enclosure]:
+    """Attach a file to an item, printing `pages` of it (see normalize_pages).
+    A PDF that can't be printed is refused."""
+    if problem := pdf_problem(name, data):
+        raise ValueError(f"{name} {problem}, so it can't be printed. "
+                         "Save it again as a new PDF without protection and attach that one")
+    pages = normalize_pages(pages)
+    check_pages(name, data, pages)
 
     def mutate(item: Item) -> Enclosure:
         """Store the file and record the update."""
-        enc = store.add_enclosure(item, name, data, title.strip() or Path(name).stem, when)
+        enc = store.add_enclosure(item, name, data, title.strip() or Path(name).stem, when, pages)
         item.add_event(when, "updated", field="enclosures")
         return enc
 
@@ -284,8 +297,8 @@ def enclose(store: Store, item_id: str, name: str, data: bytes, title: str, when
 
 def correct(store: Store, item_id: str, what: str, n: int | None = None, *,
             when: date | None = None, text: str | None = None, result: str | None = None,
-            until: date | None = None, title: str | None = None, delete: bool = False,
-            today: date | None = None, by: str | None = None) -> tuple[Item, str]:
+            until: date | None = None, title: str | None = None, pages: str | None = None,
+            delete: bool = False, today: date | None = None, by: str | None = None) -> tuple[Item, str]:
     """Fix or delete a log entry, history event or enclosure, or change the origin.
     Returns the item and a description of the correction."""
     today = today or date.today()
@@ -307,7 +320,11 @@ def correct(store: Store, item_id: str, what: str, n: int | None = None, *,
         if what == "enclosure":
             if delete:
                 return store.remove_enclosure(item, n, today)
-            return item.correct_enclosure_title(n, title, today)
+            enc = item.nth(item.enclosures, n, "enclosure")
+            path = store.enclosures_dir / enc.file
+            if pages is not None and (new := normalize_pages(pages)) != enc.pages and path.exists():
+                check_pages(path.name, path.read_bytes(), new)
+            return item.correct_enclosure(n, today, title=title, pages=pages)
         raise ValueError(f"Can't correct {what!r}: use log, event, enclosure or origin")
 
     return edit(store, item_id, "correction", mutate, by)

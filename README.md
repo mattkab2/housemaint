@@ -118,7 +118,7 @@ maint correct P-HVAC01 event 3 --result "Flame sensor cleaned"
 maint correct R015 event 1 --until 05/01/27         (change a delay's return date)
 maint correct R014 event 2 --delete                 (an accidental completion: the item reopens)
 maint correct R011 origin --date 05/02/26
-maint correct R006 enclosure 2 --title "Panel permit"  /  --delete
+maint correct R006 enclosure 2 --title "Panel permit"  /  --pages 1-24  /  --delete
 ```
 
 Every correction adds a "corrected" note to the item's history. These notes
@@ -145,10 +145,12 @@ these additions:
   is printed formatted (headings, lists, `- [ ]` tick boxes, tables, code),
   with a footer naming the item and the enclosure; an image it shows
   (`![](photo.jpg)`) must be attached to the same item; the `enclosures` setting, or
-  the choice on the Reports page, can print all of them or none instead. If
-  one can't be printed (a
-  damaged or encrypted PDF, say), the packet is built without enclosures and
-  you get a warning.
+  the choice on the Reports page, can print all of them or none instead.
+  Each enclosure also has its own **pages to print**: all (the default), a
+  range such as `1-24` or `1-3,7` (PDFs only), or none, which keeps a long
+  manual on file without printing it. An encrypted or invalid PDF is refused
+  when you attach it. If one still can't be printed (a damaged file, say),
+  the packet is built without enclosures and you get a warning.
 - **Footer:** item, report date and "Page x of y", so loose pages can go back
   into a binder in order.
 
@@ -226,7 +228,8 @@ pages, with **New item** (or the `N` key) on all of them:
 
 - **Overview**: the live version of the next report. Click a row to open the
   item in a side panel, where you can add log entries (Enter adds one),
-  complete, skip, defer, delay or resume it, edit its text, attach files,
+  complete, skip, defer, delay or resume it, edit its text (one Save for
+  all of the Notes tab), attach files,
   and fix entries from the History tab. **More → Link to another item** links
   two related items (R004 and the P-EXTR01 check it calls for, say): each lists
   the other under **Related**, a click opens it, and × removes the link. The
@@ -417,7 +420,7 @@ maint defer R011 / maint delay R015 --until 04/15/27 / maint resume R011
 maint close D001 [--log "Mason sealed it"]  close a defect (the note prints on the Defects report)
 maint correct ID log|event|origin|enclosure [N] ...   see "Correcting mistakes"
 maint rename R006 "Kitchen Circuit Upgrade"
-maint enclose R006 permit.pdf --title "Electrical permit"
+maint enclose R006 permit.pdf --title "Electrical permit" [--pages all|none|1-24]
 maint note "Bike rack mounted in the garage"        adds to the next report's notes box
 maint note "  - Wall cleat added"                 (two spaces = sub-bullet)
 

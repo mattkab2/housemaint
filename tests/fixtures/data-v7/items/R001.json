@@ -1,0 +1,52 @@
+{
+  "id": "R001",
+  "title": "Replace Front Door Weatherstrip",
+  "origin": "2026-05-26",
+  "schedule": null,
+  "comments": "The front door lets in a draft along the latch side and the bottom. The old foam weatherstrip has cracked and the sweep is worn through.\n\nThe plan:\n- Replace the weatherstrip on all three sides\n- Replace the door sweep\n- Check the strike plate so the door closes against the new strip",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [
+    {
+      "title": "Weatherstrip quote",
+      "file": "R001/quote.pdf",
+      "added": "2026-06-02"
+    }
+  ],
+  "log": [
+    {
+      "date": "2026-05-29",
+      "entry": "Noted on the walk-through: daylight under the front door"
+    },
+    {
+      "date": "2026-05-29",
+      "entry": "Measured the door gap; old weatherstrip is cracked"
+    },
+    {
+      "date": "2026-05-29",
+      "entry": "Ordered replacement weatherstrip and door sweep"
+    },
+    {
+      "date": "2026-06-01",
+      "entry": "Old weatherstrip removed; new one fitted"
+    },
+    {
+      "date": "2026-06-02",
+      "entry": "Door sweep installed and adjusted"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-05-29",
+      "event": "imported",
+      "evolution": "Attempted",
+      "note": "Carried over from the 05/29/2026 LibreOffice summary"
+    },
+    {
+      "date": "2026-06-02",
+      "event": "completed",
+      "note": "Date of the last log entry on the item's sheet in the old system"
+    }
+  ]
+}

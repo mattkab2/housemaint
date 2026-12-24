@@ -370,12 +370,13 @@ class Store:
         return sorted(found, key=lambda i: i.sort_key)
 
     # -- enclosures -------------------------------------------------------
-    def add_enclosure(self, item: Item, name: str, data: bytes, title: str, when: date) -> Enclosure:
+    def add_enclosure(self, item: Item, name: str, data: bytes, title: str, when: date,
+                      pages: str = "") -> Enclosure:
         """Save `data` as enclosures/<id>/<name> (renamed if taken) and attach it to the item."""
         safe = Path(name).name.strip().replace("/", "_") or "file"
         dest = _free_name(self.enclosures_dir / item.id, safe)
         _write_atomic(dest, data)
-        enc = Enclosure(title=title, file=f"{item.id}/{dest.name}", added=when)
+        enc = Enclosure(title=title, file=f"{item.id}/{dest.name}", added=when, pages=pages)
         item.enclosures.append(enc)
         return enc
 

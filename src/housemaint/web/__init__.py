@@ -320,12 +320,11 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
 
     @app.post("/item/<item_id>/text")
     def text(item_id: str) -> Response:
-        """Save one of the text sections."""
-        name = request.form.get("field", "")
-        if name not in TEXT_FIELDS:
-            abort(400)
-        actions.set_text(store, item_id, name, request.form.get("text", ""), g.today, by=g.user)
-        flash(f"{TEXT_FIELDS[name]} saved")
+        """Save the Notes tab: the text sections sent (the page sends those that were edited)."""
+        texts = {name: request.form[name] for name in TEXT_FIELDS if name in request.form}
+        if texts:
+            actions.set_texts(store, item_id, texts, g.today, by=g.user)
+        flash("Notes saved" if texts else "Nothing was changed")
         return redirect(_back(item=item_id, tab="notes"))
 
     @app.post("/item/<item_id>/rename")
@@ -336,14 +335,20 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
 
     @app.post("/item/<item_id>/files")
     def upload(item_id: str) -> Response:
-        """Attach uploaded files."""
+        """Attach uploaded files; one that's refused doesn't stop the others."""
         files = [f for f in request.files.getlist("file") if f.filename]
         if not files:
             raise ValueError("Choose a file to attach")
+        attached = 0
         for f in files:
-            actions.enclose(store, item_id, f.filename or "", f.read(), request.form.get("title", "") if len(files) == 1
-                            else "", g.today, by=g.user)
-        flash(f"Attached {len(files)} file{'s' if len(files) > 1 else ''}")
+            try:
+                actions.enclose(store, item_id, f.filename or "", f.read(), request.form.get("title", "")
+                                if len(files) == 1 else "", g.today, by=g.user, pages=request.form.get("pages", ""))
+                attached += 1
+            except ValueError as exc:
+                flash(str(exc), "error")
+        if attached:
+            flash(f"Attached {attached} file{'s' if attached > 1 else ''}")
         return redirect(_back(item=item_id, tab="files"))
 
     @app.post("/item/<item_id>/correct")
@@ -354,6 +359,7 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
         _, what = actions.correct(store, item_id, f.get("what", ""), n, when=_form_date(f, "date"),
                                   text=f.get("text") or None, result=f.get("result") or None,
                                   until=_form_date(f, "until"), title=f.get("title") or None,
+                                  pages=f.get("pages"),
                                   delete=bool(f.get("delete")), today=g.today, by=g.user)
         flash(what[:1].upper() + what[1:])
         return redirect(_back(item=item_id, tab=f.get("tab", "history")))
@@ -367,9 +373,8 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
         item, old = actions.retype(store, item_id, f.get("type_code") or store.get(item_id).type_code,
                                    when, by=g.user)
         actions.reschedule(store, item.id, sched, when, by=g.user)
-        for name in ("procedure", "reference"):
-            if name in f:
-                actions.set_text(store, item.id, name, f[name], when, by=g.user)
+        if texts := {name: f[name] for name in ("procedure", "reference") if name in f}:
+            actions.set_texts(store, item.id, texts, when, by=g.user)
         if "consumables" in f:
             actions.set_consumables(store, item.id, f["consumables"], when, by=g.user)
         flash(f"{item.id}: schedule saved" + (f" (was {old})" if old != item.id else ""))

@@ -18,7 +18,14 @@ from pathlib import Path
 from .dates import from_iso
 from .migrate import DATA_VERSION, data_version
 from .model import CYCLE_STATUSES, Item
-from .render import ENCLOSURE_MODES, PRINTABLE, LatexError, build_packet, compile_pdf
+from .render import (
+    ENCLOSURE_MODES,
+    PRINTABLE,
+    LatexError,
+    build_packet,
+    compile_pdf,
+    pdf_problem,
+)
 from .schedule import Schedule
 from .store import ReportRecord, Store
 
@@ -78,11 +85,8 @@ def _item_problems(store: Store, item: Item, soon: date) -> list[Problem]:
         if not path.exists():
             err(f"{label} is missing from enclosures/")
         elif PRINTABLE.get(path.suffix.lower()) == "pdf":
-            data = path.read_bytes()
-            if not data.startswith(b"%PDF"):
-                warn(f"{label} is not a valid PDF and won't print")
-            elif b"/Encrypt" in data:
-                warn(f"{label} is password-protected or encrypted and won't print")
+            if problem := pdf_problem(path.name, path.read_bytes()):
+                warn(f"{label} {problem} and won't print")
         elif PRINTABLE.get(path.suffix.lower()) == "markdown":
             try:
                 path.read_bytes().decode("utf-8")

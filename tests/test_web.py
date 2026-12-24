@@ -61,7 +61,7 @@ class WebTests(unittest.TestCase):
         page = self.client.get("/?item=R001", headers=prefix).data.decode()
         self.assertIn('name="next" value="/?item=R001"', page)
         for url, form in (("/item/R001/log", {"text": "Checked posts"}),
-                          ("/item/R001/text", {"field": "comments", "text": "Rot at post 3"}),
+                          ("/item/R001/text", {"comments": "Rot at post 3"}),
                           ("/item/R001/event", {"verb": "complete"}),
                           ("/item/R001/log", {"text": ""})):                 # an error goes back too
             with self.client.post(url, data={**form, "next": "/?item=R001"}, headers=prefix) as r:
@@ -137,6 +137,26 @@ class WebTests(unittest.TestCase):
         page = self.client.get("/schedules").data.decode()
         self.assertIn("Every 60 days", page)
         self.assertIn("Overdue since", page)  # 80 days since last done > 60
+
+    def test_one_save_for_the_notes(self):
+        self.post("/item/R001/text", {"comments": "Rot", "reference": "4x4"})
+        self.post("/item/R001/text", {"comments": "Rot", "next_steps": "Buy post"})  # reference not sent: kept
+        it = self.store.get("R001")
+        self.assertEqual((it.comments, it.next_steps, it.reference), ("Rot", "Buy post", "4x4"))
+        self.assertEqual([e.data["field"] for e in it.history], ["comments", "reference", "next_steps"])
+        r = self.post("/item/R001/text", {"next": "/?item=R001"})
+        self.assertEqual(r.headers["Location"], "/?item=R001&tab=notes")
+
+    def test_refused_upload_keeps_the_others(self):
+        files = [(io.BytesIO(b"%PDF-1.4 /Encrypt"), "locked.pdf"), (io.BytesIO(b"%PDF-1.4"), "ok.pdf")]
+        r = self.post("/item/R001/files", {"file": files, "pages": "none", "next": "/?item=R001"},
+                      content_type="multipart/form-data")
+        self.assertEqual([(e.file, e.pages) for e in self.store.get("R001").enclosures], [("R001/ok.pdf", "none")])
+        page = self.client.get(r.headers["Location"]).data.decode()
+        self.assertIn("locked.pdf is password-protected or encrypted", page)
+        self.assertIn("not printed", page)
+        self.post("/item/R001/correct", {"what": "enclosure", "n": "1", "title": "ok", "pages": ""})  # blank: all
+        self.assertEqual(self.store.get("R001").enclosures[0].pages, "")
 
     def test_upload_and_download(self):
         r = self.post("/item/R001/files", {"file": (io.BytesIO(b"%PDF-1.4\n"), "permit.pdf"), "title": "Permit",

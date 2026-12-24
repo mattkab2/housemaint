@@ -50,12 +50,46 @@ class LatexError(RuntimeError):
     """pdflatex (or lualatex, for Markdown) is missing or failed."""
 
 
+def pdf_problem(name: str, data: bytes) -> str | None:
+    """Why LaTeX can't include the file `name`, or None if it can (or isn't a PDF by name)."""
+    if PRINTABLE.get(Path(name).suffix.lower()) != "pdf":
+        return None
+    if not data.startswith(b"%PDF"):
+        return "is not a valid PDF"
+    return "is password-protected or encrypted" if b"/Encrypt" in data else None
+
+
+def check_pages(name: str, data: bytes, pages: str) -> None:
+    """Refuse a range (as normalize_pages returns it) for anything but a PDF, or
+    past its last page, which would stop the packet from building. Without
+    pdflatex the pages can't be counted, so only the kind of file is checked."""
+    if pages in ("", "none"):
+        return
+    if PRINTABLE.get(Path(name).suffix.lower()) != "pdf":
+        raise ValueError(f"{name} is not a PDF, so the pages to print can only be all or none")
+    if not shutil.which("pdflatex"):
+        return
+    with tempfile.TemporaryDirectory(prefix="housemaint-") as tmp:
+        work = Path(tmp)
+        (work / "enclosure.pdf").write_bytes(data)
+        try:
+            _run_latex("pdflatex", work, "count", "\\documentclass{article}\\begin{document}\\pdfximage{enclosure.pdf}"
+                       "\\typeout{PAGES=\\the\\pdflastximagepages}x\\end{document}")
+        except LatexError as exc:
+            raise ValueError(f"{name} can't be read as a PDF, so its pages can't be chosen") from exc
+        found = re.search(r"^PAGES=(\d+)", (work / "count.log").read_text(errors="replace"), re.MULTILINE)
+    count = int(found[1]) if found else 0
+    if max(int(n) for n in re.findall(r"\d+", pages)) > count:
+        raise ValueError(f"{name} has {count} page{'' if count == 1 else 's'}, so it can't print {pages}")
+
+
 @dataclass
 class Attachment:
     """An enclosure printed behind its item's sheet."""
     name: str      # file name inside the LaTeX work folder (for Markdown, the PDF it becomes)
     source: Path
     kind: str      # "pdf", "image" or "markdown"
+    pages: str = "-"  # as \includepdf takes them: "-" (all), "1" or "{1-3,7}"
     footer: str = ""  # Markdown: LaTeX for its pages' footer (item, enclosure, report)
 
 
@@ -160,14 +194,16 @@ def _sheet(row: Row, store: Store, cfg: dict, window: tuple[date, date],
         path = store.enclosures_dir / e.file
         kind = PRINTABLE.get(path.suffix.lower())
         new = bool(e.added and e.added > start)
-        printed = bool(kind and path.exists() and (attach == "all" or attach == "new" and new))
+        printed = bool(kind and path.exists() and e.pages != "none"
+                       and (attach == "all" or attach == "new" and new))
         if kind and printed:
             name = f"enc-{item.id}-{n}{'.pdf' if kind == 'markdown' else path.suffix.lower()}"
             footer = (f"\\textbf{{{item.id}}}\\enspace {tex(item.title)}\\enspace\\textbullet\\enspace "
                       f"{tex(e.title)}\\hfill Report {long(end)}")
-            attachments.append(Attachment(name, path, kind, footer))
+            pages = "1" if kind == "image" else f"{{{e.pages}}}" if e.pages else "-"
+            attachments.append(Attachment(name, path, kind, pages, footer))
         enclosures.append({"title": tex(e.title), "file": tex(Path(e.file).name),
-                           "added": short(e.added), "printed": printed})
+                           "added": short(e.added), "printed": printed, "pages": e.pages})
 
     return {
         "id": item.id,
@@ -189,7 +225,7 @@ def _sheet(row: Row, store: Store, cfg: dict, window: tuple[date, date],
                         for c in (row.parts if item.part_seasons and row.parts is not None else item.consumables)],
         "consumables_heading": "this round" if item.part_seasons else "replaced each time",
         "enclosures": enclosures,
-        "attachments": [{"name": a.name, "kind": a.kind} for a in attachments],
+        "attachments": [{"name": a.name, "pages": a.pages} for a in attachments],
     }, attachments
 
 

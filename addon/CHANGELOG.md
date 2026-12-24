@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.7.0
+
+- **One Save on the Notes tab** for comments, next steps, procedure and
+  reference. Before, each had its own button, and saving one lost unsaved
+  edits to the others. Only the fields you edited are written. The browser
+  asks before you leave the page with unsaved edits.
+- **A PDF that can't be printed is refused when it's attached** (encrypted or
+  password-protected, or not a PDF at all), with the reason. Before, it was
+  found only when the report was built, which then left out every enclosure.
+  Save the file again without protection and attach that copy.
+- **Pages to print, per enclosure**: all (the default), a range such as
+  `1-24` or `1-3,7`, or none, which keeps the file but never prints it. Set
+  it when attaching or with the pencil on the Files tab, or with `--pages` on
+  `maint enclose` and `maint correct ID enclosure N`. A range is for PDFs
+  only and can't go past the last page. The sheet's enclosure list shows it.
+- Data format 7. The upgrade changes nothing in the data folder except the
+  format number (the folder is copied to `.snapshots/` first, as always).
+  Afterwards older versions refuse to run on it, so restore the backup taken
+  before updating if you roll back. The report prints exactly as before
+  until you choose pages.
+
 ## 1.6.0
 
 - **Defects**: a new kind of item, D001, D002, ..., for known problems that
