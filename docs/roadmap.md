@@ -13,7 +13,7 @@ repository can be shared. Details are in
 ## Next
 
 Nothing planned. A maintainability pass (less code, comments current)
-follows each release; 1.7.0's is due.
+follows each release; 1.7.0's was done 2026-12-24.
 
 ## Defects: decisions (2026-12-12)
 

@@ -35,6 +35,7 @@ from .store import Store
 KEEPALIVE = 60          # seconds; a ping goes out at half this
 REFRESH = 60            # seconds between recomputing the states
 BIRTH = "homeassistant/status"
+CLIENT_ID = "housemaint"  # the broker allows one connection per ID
 
 
 def _string(s: str | bytes) -> bytes:
@@ -61,10 +62,10 @@ class Client:
     """A minimal MQTT 3.1.1 client: QoS 0 only, one thread."""
 
     def __init__(self, host: str, port: int = 1883, username: str | None = None,
-                 password: str | None = None, client_id: str = "housemaint",
+                 password: str | None = None,
                  will: tuple[str, str] | None = None) -> None:
         """Settings for connect(); `will` is (topic, payload), published retained if we vanish."""
-        self.host, self.port, self.client_id = host, port, client_id
+        self.host, self.port = host, port
         self.username, self.password, self.will = username, password, will
         self.sock: socket.socket | None = None
         self.buffer = b""
@@ -72,7 +73,7 @@ class Client:
 
     def connect(self, timeout: float = 10) -> None:
         """Open the connection and wait for the broker to accept it."""
-        flags, payload = 0x02, _string(self.client_id)  # clean session
+        flags, payload = 0x02, _string(CLIENT_ID)  # clean session
         if self.will:
             flags |= 0x04 | 0x20  # will, retained, QoS 0
             payload += _string(self.will[0]) + _string(self.will[1])
@@ -88,9 +89,9 @@ class Client:
         if kind != 0x20 or len(body) < 2 or body[1] != 0:
             raise MqttError(f"broker refused the connection (code {body[1] if len(body) > 1 else '?'})")
 
-    def publish(self, topic: str, payload: str, retain: bool = True) -> None:
-        """Send a message (QoS 0)."""
-        self._send(_packet(0x30 | (1 if retain else 0), _string(topic) + payload.encode("utf-8")))
+    def publish(self, topic: str, payload: str) -> None:
+        """Send a retained message (QoS 0)."""
+        self._send(_packet(0x31, _string(topic) + payload.encode("utf-8")))
 
     def subscribe(self, topic: str) -> None:
         """Ask for a topic's messages (QoS 0); they arrive through poll()."""
@@ -103,7 +104,7 @@ class Client:
             self._send(_packet(0xC0, b""))
         messages = []
         ready, _, _ = select.select([self._socket()], [], [], timeout)
-        while ready or self._complete():
+        while ready or self._parse():
             kind, body = self._read(0)
             if kind & 0xF0 == 0x30:  # PUBLISH (QoS 0: topic, then payload)
                 n = struct.unpack("!H", body[:2])[0]
@@ -133,12 +134,9 @@ class Client:
         self._socket().sendall(data)
         self.last_sent = time.monotonic()
 
-    def _complete(self) -> bool:
-        """Does the buffer already hold a whole packet?"""
-        return self._parse() is not None
-
     def _parse(self) -> tuple[int, bytes, int] | None:
-        """(type byte, body, bytes used) for the packet at the start of the buffer."""
+        """(type byte, body, bytes used) for the packet at the start of the buffer,
+        or None if it isn't all there yet."""
         b, n, mult, i = self.buffer, 0, 1, 1
         while True:
             if i >= len(b):

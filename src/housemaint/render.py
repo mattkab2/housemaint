@@ -352,8 +352,7 @@ def render_pdf(store: Store, d: date, sheets: str | None = None, enclosures: str
         return pdf, [f"Enclosures were left out because LaTeX couldn't include them ({names}). {cause}".strip()]
 
 
-def compile_pdf(source: str, attachments: list[Attachment] | None = None,
-                engine: str = "pdflatex") -> bytes:
+def compile_pdf(source: str, attachments: list[Attachment] | None = None) -> bytes:
     """Compile LaTeX in a temporary folder, with the enclosures it includes
     (Markdown ones rendered to PDF first), and return the PDF."""
     with tempfile.TemporaryDirectory(prefix="housemaint-") as tmp:
@@ -364,7 +363,7 @@ def compile_pdf(source: str, attachments: list[Attachment] | None = None,
                 _markdown_pdf(a, work)
             else:
                 shutil.copyfile(a.source, work / a.name)
-        return _run_latex(engine, work, "report", source).read_bytes()
+        return _run_latex("pdflatex", work, "report", source).read_bytes()
 
 
 def _markdown_pdf(a: Attachment, work: Path) -> None:

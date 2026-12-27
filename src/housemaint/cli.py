@@ -100,7 +100,7 @@ def cmd_show(store: Store, a) -> int:
     """Print one item in full, numbering what `maint correct` can change."""
     item = store.get(a.id)
     s = replay(item, date.today(), store.lead)
-    pause = None if s.closed else s.pause
+    pause = s.active_pause
     print(f"{item.id}  {item.title}  ({item.category.name})")
     if item.origin:
         print(f"Origin: {long(item.origin)}")

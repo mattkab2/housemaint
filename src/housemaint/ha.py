@@ -1,47 +1,21 @@
 """What Home Assistant is told about consumables, as MQTT messages.
 
 Every ongoing task that lists consumables (a furnace filter, a humidifier
-water panel) is reported. Its state is one JSON document:
-
-    housemaint/consumable/<key>/state   (retained)
-    {"key": "p_hvac02", "task_id": "P-HVAC02", "title": "Replace Furnace Filter",
-     "consumables": [{"name": "Furnace filter", "part": "16x25x1 MERV 8"}],
-     "schedule": "Every 30 days", "last_replaced": "2026-10-05",
-     "next_due": "2026-11-04", "days_remaining": 14, "days_overdue": 0,
-     "percent_remaining": 47, "due": false, "paused": false}
-
-and all of them together, for other apps (mfdHome), on
-
-    housemaint/consumables              (retained; {"updated": ..., "tasks": [...]})
-
-`key` is the task's first ID, lower-cased, so the Home Assistant entities
-survive a change of type (P002 -> P-HVAC01 keeps key "p002").
-
-Home Assistant gets four entities per task through MQTT discovery, grouped
-under a device named after the task: Remaining (%), Next due (date), Last
-replaced (date) and Due (on/off). They read the state document above.
+water panel) is reported: a retained JSON state document per task, one of all
+the tasks together for other apps (mfdHome), and four entities per task
+through MQTT discovery (Remaining, Next due, Last replaced and Due) that read
+the state document. A seasonal task whose consumables have their own seasons
+(see model.py) also reports each part, with the same entities on the task's
+device. The topics, documents and entities are a contract with their readers,
+described in addon/DOCS.md, "Consumables in Home Assistant".
 
 percent_remaining runs from 100 just after a replacement down to 0 and stays
 at 0 (days_overdue says how long the round has been overdue). On a dated
 schedule it reaches 0 on the due date. A seasonal task or part counts down
-its life instead, a year divided by its number of seasons (spring and fall:
-six months), so it can reach 0 before its season comes round or still have
-some left when it does. The due date (next_due, due) is the round's due
-date, or for a seasonal task the first day of its season. Deferred tasks report "paused" with no due date; cancelled ones are
-removed.
-
-A seasonal task whose consumables have their own seasons (see model.py) also
-reports each part, in the task's document under "parts" and on its own topic
-housemaint/consumable/<key>_<part>/state, with the same four entities per part
-on the task's device (e.g. sensor.housemaint_p_hvac02_main_filter_remaining):
-
-    {"key": "p_hvac02_main_filter", "task_key": "p_hvac02", "name": "Main filter",
-     "part": "20x25x4", "seasons": ["spring", "fall"], "last_replaced": ...,
-     "next_due": ..., "days_remaining": ..., "days_overdue": ...,
-     "percent_remaining": ..., "due": ..., "paused": ...}
-
-The task's own percent_remaining is then its lowest part's, and it is due
-while any part is.
+its life instead, a year divided by its number of seasons, so it can reach 0
+before its season comes round or still have some left when it does. The due
+date (next_due, due) is the round's due date, or for a seasonal task the
+first day of its season.
 """
 
 from __future__ import annotations
@@ -52,13 +26,13 @@ from datetime import date
 from typing import Any
 
 from . import __version__
+from .dates import to_iso
 from .engine import part_due, replay
 from .model import Item
 from .schedule import Seasonal
-
-YEAR = 365.25
 from .store import Store
 
+YEAR = 365.25
 PREFIX = "housemaint"
 DISCOVERY = "homeassistant"
 AVAILABILITY = f"{PREFIX}/status"
@@ -68,13 +42,17 @@ SUMMARY = f"{PREFIX}/consumables"
 def key_of(item: Item) -> str:
     """A key that outlives renumbering: the item's first ID, lower-cased, with
     anything but letters and digits as underscores."""
-    first = next((e.data["from"] for e in item.sorted_history() if e.event == "renumbered"), item.id)
-    return _slug(first)
+    return _slug((item.former_ids or [item.id])[0])
 
 
 def _slug(text: str) -> str:
     """Letters and digits, lower-cased, the rest as underscores."""
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+
+
+# The timing fields of a task or part with nothing due.
+_NO_TIMING: dict[str, Any] = {"next_due": None, "days_remaining": None, "days_overdue": 0,
+                              "percent_remaining": None, "due": False}
 
 
 def _timing(due: date, deadline: date | None, last: date | None, start: date, today: date,
@@ -97,28 +75,24 @@ def status(item: Item, today: date, lead: int = 14) -> dict | None:
     s = replay(item, today, lead)
     if s.closed:
         return None
-    replaced = [p.closed for p in s.done if not p.skipped]
-    last = replaced[-1] if replaced else None
     paused = bool(s.pause and s.pause.kind == "deferred")
     rnd = None if paused else s.round
-    doc: dict[str, Any] = {"key": key_of(item), "task_id": item.id, "title": item.title, "consumables": item.consumables,
-           "schedule": item.task_schedule.describe(), "last_replaced": last and last.isoformat(),
-           "next_due": None, "days_remaining": None, "days_overdue": 0, "percent_remaining": None,
-           "due": False, "paused": paused}
+    doc: dict[str, Any] = {"key": key_of(item), "task_id": item.id, "title": item.title,
+                           "consumables": item.consumables, "schedule": item.task_schedule.describe(),
+                           "last_replaced": to_iso(s.last_done), **_NO_TIMING, "paused": paused}
     start = item.start_date() or today
     if rnd is not None:
         due = rnd.due or rnd.starts or rnd.opens  # dated, seasonal, as-needed (needed since it opened)
         seasons = len(item.schedule.seasons) if isinstance(item.schedule, Seasonal) else 0
-        doc.update(_timing(due, None if rnd.open_ended else rnd.deadline, last, start, today, seasons))
+        doc.update(_timing(due, None if rnd.open_ended else rnd.deadline, s.last_done, start, today, seasons))
     if item.part_seasons:
         parts: list[dict[str, Any]] = []
         for c in item.consumables:
             p = s.parts.get(c["name"])
             plast = p.last if p else None
-            part: dict[str, Any] = {"key": f"{doc['key']}_{_slug(c['name'])}", "task_key": doc["key"], "name": c["name"],
-                    "part": c["part"], "seasons": item.seasons_of(c), "last_replaced": plast and plast.isoformat(),
-                    "next_due": None, "days_remaining": None, "days_overdue": 0, "percent_remaining": None,
-                    "due": False, "paused": paused}
+            part = {"key": f"{doc['key']}_{_slug(c['name'])}", "task_key": doc["key"], "name": c["name"],
+                    "part": c["part"], "seasons": item.seasons_of(c), "last_replaced": to_iso(plast),
+                    **_NO_TIMING, "paused": paused}
             occ = None if paused else part_due(item, s, c)
             if occ is not None:
                 part.update(_timing(occ.start, occ.end, plast, start, today, len(item.seasons_of(c))))

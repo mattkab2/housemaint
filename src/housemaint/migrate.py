@@ -25,13 +25,14 @@ tests/fixtures/.
 Formats:
     1  as imported from LibreOffice (ongoing tasks numbered P001, P002, ...)
     2  ongoing tasks numbered within a type: P-HVAC01, P-PLMB01, ...
-    3  ongoing tasks may list consumables. Nothing to convert; the number
-       exists so an older version won't run and silently drop them.
-    4  items may be linked to each other ("related"). Nothing to convert, as for 3.
+Formats from 3 on only added something optional, so there is nothing to
+convert; each has a number so an older version won't run and silently drop it:
+    3  ongoing tasks may list consumables
+    4  items may be linked to each other ("related")
     5  consumables may have their own seasons; completions may list the parts
-       replaced, and "replaced" events record parts changed between rounds.
-       Nothing to convert, as for 3.
-    6  defects: D items, with "severity" and "source". Nothing to convert, as for 3.
+       replaced, and "replaced" events record parts changed between rounds
+    6  defects: D items, with "severity" and "source"
+    7  enclosures may say which "pages" to print
 """
 
 from __future__ import annotations

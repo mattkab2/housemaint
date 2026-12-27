@@ -9,7 +9,7 @@ from unittest import mock
 
 from housemaint.check import run_checks
 from housemaint.cli import main
-from housemaint.engine import build_summary, evaluate, pause_at
+from housemaint.engine import build_summary, evaluate, replay
 from housemaint.model import Item
 from housemaint.schedule import Annual, Interval, Seasonal, parse_days
 from housemaint.store import ReportRecord, Store
@@ -69,7 +69,7 @@ class PauseTests(unittest.TestCase):
         row = evaluate(it, date(2026, 10, 4), date(2026, 10, 18))
         self.assertEqual(row.evolution, "Deferred")
         self.assertIsNone(evaluate(it, date(2026, 10, 18), date(2027, 3, 1)))
-        self.assertEqual(pause_at(it, date(2027, 3, 1)).kind, "deferred")
+        self.assertEqual(replay(it, date(2027, 3, 1)).active_pause.kind, "deferred")
         it.add_event(date(2027, 3, 5), "resumed")
         self.assertEqual(evaluate(it, date(2027, 3, 1), date(2027, 3, 15)).evolution, "Resumed")
         self.assertEqual(evaluate(it, date(2027, 3, 15), date(2027, 3, 29)).evolution, "No Change")
@@ -88,7 +88,7 @@ class PauseTests(unittest.TestCase):
         self.assertEqual(evaluate(it, date(2026, 11, 1), date(2026, 11, 15)).evolution, "Completed")
         it.add_event(date(2026, 11, 20), "reopened")       # the deferral ended when it was done
         self.assertEqual(evaluate(it, date(2026, 11, 15), date(2026, 11, 29)).evolution, "Reopened")
-        self.assertIsNone(pause_at(it, date(2026, 11, 29)))
+        self.assertIsNone(replay(it, date(2026, 11, 29)).active_pause)
 
     def filter_task(self):
         it = Item(id="P-YARD20", title="Filter", origin=date(2026, 1, 1), schedule=Interval(90, "days"))

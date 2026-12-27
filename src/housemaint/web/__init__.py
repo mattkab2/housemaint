@@ -40,7 +40,6 @@ from ..engine import (
     build_summary,
     due_parts,
     evaluate,
-    pause_at,
     replay,
     upcoming,
     window,
@@ -214,7 +213,7 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
             return send_file(store.reports_dir / rec.pdf, mimetype="application/pdf")
         pdf, _ = render_pdf(store, rec.date, request.args.get("sheets") or None,
                             request.args.get("enclosures") or None)
-        return send_file(io.BytesIO(pdf), mimetype="application/pdf", max_age=0)
+        return _pdf(pdf)
 
     @app.get("/checklist")
     def checklist() -> Response:
@@ -223,18 +222,15 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
         if season not in ORDER:
             abort(400)
         occ = next_occurrence(season, g.today)
-        pdf = compile_pdf(build_checklist(store, season, g.today).source)
-        name = f"checklist-{occ.season}-{occ.year}.pdf"
-        return send_file(io.BytesIO(pdf), mimetype="application/pdf", download_name=name, max_age=0)
+        return _pdf(compile_pdf(build_checklist(store, season, g.today).source),
+                    f"checklist-{occ.season}-{occ.year}.pdf")
 
     @app.get("/defects")
     def defects() -> Response:
         """The Defects report PDF (built on request, never stored)."""
         include_closed = bool(request.args.get("all"))
         packet = build_defects(store, g.today, include_closed, request.args.get("enclosures") or "none")
-        name = f"defects-{g.today.isoformat()}.pdf"
-        return send_file(io.BytesIO(compile_pdf(packet.source, packet.attachments)), mimetype="application/pdf",
-                         download_name=name, max_age=0)
+        return _pdf(compile_pdf(packet.source, packet.attachments), f"defects-{g.today.isoformat()}.pdf")
 
     @app.get("/item/<item_id>/files/<int:n>")
     def enclosure(item_id: str, n: int) -> Response:
@@ -414,6 +410,12 @@ def _stamp(iso: str | None) -> str:
     """'2026-12-10T03:00:12' -> '12/10/2026 at 03:00'."""
     return f"{datetime.fromisoformat(iso):%m/%d/%Y at %H:%M}" if iso else "never"
 
+
+def _pdf(data: bytes, name: str | None = None) -> Response:
+    """A PDF built on request (never cached), called `name` if it's saved."""
+    return send_file(io.BytesIO(data), mimetype="application/pdf", download_name=name, max_age=0)
+
+
 def _initials(name: str | None) -> str:
     """'Sam Lee' -> 'SL'."""
     return "".join(w[0] for w in (name or "").split()[:2]).upper() or "?"
@@ -495,7 +497,7 @@ def _panel(store: Store) -> dict[str, Any]:
     start, end = window(store, store.next_report_date(g.today))
     due = {c["name"] for c in due_parts(item, s, s.round)} if item.part_seasons and s.round else set()
     return {"new": request.args.get("new"), "panel": {
-        "item": item, "s": s, "pause": pause_at(item, g.today, lead),
+        "item": item, "s": s, "pause": s.active_pause,
         "due_parts": [c for c in item.consumables if c["name"] in due],
         "parts": [{**c, "due": c["name"] in due} for c in item.consumables] if item.part_seasons else [],
         "row": evaluate(item, start, end, lead),

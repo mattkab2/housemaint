@@ -147,9 +147,6 @@ EVENTS = {"created", "completed", "cancelled", "reopened", "renamed", "status", 
           "skipped", "deferred", "delayed", "resumed", "corrected", "rescheduled", "renumbered",
           "linked", "unlinked", "replaced"}
 
-# Fields a correction may set on a history event.
-EDITABLE_FIELDS = {"result", "until", "status", "evolution", "note"}
-
 
 def normalize_status(text: str) -> str:
     """'in-progress', 'In Progress' -> 'in_progress'."""
@@ -349,6 +346,11 @@ class Item:
         """History events as `maint show` numbers them (corrections left out)."""
         return [e for e in self.sorted_history() if e.event != "corrected"]
 
+    @property
+    def former_ids(self) -> list[str]:
+        """The IDs it had before being renumbered, oldest first."""
+        return [e.data["from"] for e in self.sorted_history() if e.event == "renumbered" and "from" in e.data]
+
     def start_date(self) -> date | None:
         """Origin date, or failing that the earliest dated record."""
         dates = [self.origin] if self.origin else []
@@ -527,8 +529,8 @@ class Item:
         return self._corrected(today, label, changes, "--date, --text")
 
     def correct_event(self, n: int, today: date, *, when: date | None = None,
-                      delete: bool = False, **fields: Any) -> str:
-        """Change the date or a field (result, until, ...) of history event `n`, or delete it."""
+                      result: str | None = None, until: str | None = None, delete: bool = False) -> str:
+        """Change the date, result or until (a delay's end) of history event `n`, or delete it."""
         ev = self.nth(self.numbered_events(), n, "history event")
         label = f"history event {n} ({ev.event} {_md(ev.date)})"
         if delete:
@@ -536,15 +538,11 @@ class Item:
             return self.note_correction(today, f"deleted {label}")
         changes: list[str] = []
         self._redate(ev, when, changes)
-        for key, value in fields.items():
-            if value is None:
-                continue
-            if key not in EDITABLE_FIELDS:
-                raise ValueError(f"Can't set {key!r} on a history event")
-            changes.append(f"{key} {ev.data.get(key)!r} -> {value!r}")
-            ev.data[key] = value
-        until = from_iso(ev.data.get("until")) if ev.event == "delayed" else None
-        if ev.event == "delayed" and (until is None or until <= ev.date):
+        for key, value in (("result", result), ("until", until)):
+            if value is not None:
+                changes.append(f"{key} {ev.data.get(key)!r} -> {value!r}")
+                ev.data[key] = value
+        if ev.event == "delayed" and ((ends := from_iso(ev.data.get("until"))) is None or ends <= ev.date):
             raise ValueError("A delay's 'until' date must come after the day it was made")
         return self._corrected(today, label, changes, "--date, --result, --until")
 

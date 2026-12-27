@@ -153,16 +153,16 @@ def mqtt_broker() -> tuple[dict | None, str]:
 def wait_for_broker(stop: Callable[[], bool] = lambda: False) -> dict | None:
     """The broker's settings, asking every BROKER_CHECK seconds until there is
     one (None if `stop()` says so first). Logs the reason whenever it changes."""
-    said, pause = None, BROKER_CHECK
+    said = None
     while not stop():
         broker, why = mqtt_broker()
         if broker:
             return broker
         if why != said:
-            log(f"MQTT: no broker yet ({why}); checking every {pause:.0f} s. Install and start "
+            log(f"MQTT: no broker yet ({why}); checking every {BROKER_CHECK:.0f} s. Install and start "
                 "the Mosquitto broker app to send consumable status to Home Assistant")
             said = why
-        time.sleep(pause)
+        time.sleep(BROKER_CHECK)
     return None
 
 
@@ -181,7 +181,7 @@ def run_mqtt(store: Store, stop: Callable[[], bool] = lambda: False) -> None:
         marking us offline if we vanish."""
         b = mqtt_broker()[0] or broker
         return Client(b["host"], int(b.get("port", 1883)), b.get("username"), b.get("password"),
-                      client_id="housemaint", will=(AVAILABILITY, "offline"))
+                      will=(AVAILABILITY, "offline"))
 
     Publisher(store, make_client, PRIVATE / "mqtt_published.json", log).run_forever(stop)
 
@@ -260,8 +260,8 @@ def serve(app, port: int = PORT) -> None:
 
 
 def self_test() -> int:
-    """Build a report, checklists and the Defects report using every printed feature, open every web page;
-    0 if all of it works."""
+    """Build a report, checklists and the Defects report using every printed
+    feature, and open every web page; 0 if all of it works."""
     missing = [tool for tool in ("ssh", "ssh-keygen") if not shutil.which(tool)]
     if missing:
         log(f"self-test failed: {' and '.join(missing)} not installed (needed for Copy on GitHub)")

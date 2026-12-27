@@ -1,9 +1,8 @@
 {% macro id_tag(id) %}<span class="tag {{ id[0] }}" title="{{ CATEGORIES[id[0]].name }}">{{ id }}</span>{% endmacro %}
 {% macro tag(item) %}{{ id_tag(item.id) }}{% endmacro %}
 
-{% macro evolution(text, overdue=False) %}
-{%- set quiet = text in ('No Change',) -%}
-<span class="chip {{ 'warn' if overdue or text == 'Overdue' else 'quiet' if quiet else 'change' if text in ('Created', 'Completed', 'Updated', 'Renamed', 'Reopened', 'Resumed', 'Skipped') else '' }}">{{ text }}</span>
+{% macro evolution(text, overdue=False) -%}
+<span class="chip {{ 'warn' if overdue or text == 'Overdue' else 'quiet' if text == 'No Change' else 'change' if text in ('Created', 'Completed', 'Updated', 'Renamed', 'Reopened', 'Resumed', 'Skipped') else '' }}">{{ text }}</span>
 {%- endmacro %}
 
 {% macro type_field(current='') %}
@@ -14,7 +13,7 @@
   </select></label>
 {% endmacro %}
 
-{% macro schedule_fields(sched=None, prefix='') %}
+{% macro schedule_fields(sched=None) %}
 {# Repeat settings shared by the New item and Schedules dialogs. #}
 {% set kind = sched.kind if sched else 'seasonal' %}
 <div class="seg" role="radiogroup" aria-label="Repeats">

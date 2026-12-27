@@ -323,8 +323,7 @@ class Store:
 
     def former_ids(self) -> dict[str, str]:
         """Old ID -> current ID, for every item that has been renumbered."""
-        return {e.data["from"]: item.id for item in self.items() for e in item.history
-                if e.event == "renumbered" and "from" in e.data}
+        return {old: item.id for item in self.items() for old in item.former_ids}
 
     def save(self, item: Item) -> None:
         """Write the item's file."""

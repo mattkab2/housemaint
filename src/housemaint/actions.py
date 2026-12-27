@@ -12,7 +12,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from .engine import build_summary, due_parts, pause_at, replay
+from .engine import build_summary, due_parts, replay
 from .model import (
     Enclosure,
     Item,
@@ -129,7 +129,7 @@ def record_event(store: Store, item_id: str, verb: str, when: date, log: str = "
             raise ValueError(f"{item.id} is not an ongoing (P) item; only P rounds can be skipped")
         if event == "skipped" and replay(item, when, lead).round is None:
             raise ValueError(f"{item.id} has no open round to skip")
-        if event == "resumed" and pause_at(item, when, lead) is None:
+        if event == "resumed" and replay(item, when, lead).active_pause is None:
             raise ValueError(f"{item.id} isn't deferred or delayed")
         if event == "reopened" and not ((s := replay(item, when, lead)).closed or s.done):
             raise ValueError(f"{item.id} has nothing to reopen (it isn't completed, cancelled or skipped)")

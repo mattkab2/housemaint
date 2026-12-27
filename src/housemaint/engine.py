@@ -125,10 +125,25 @@ class State:
     status: str | None = None               # P items: the open round's status
     parts: dict[str, Part] = field(default_factory=dict)  # P items: consumables, by name
 
+    @property
+    def active_pause(self) -> Pause | None:
+        """The deferral or delay in force, if any (None for closed items)."""
+        return None if self.closed else self.pause
+
+    @property
+    def last_done(self) -> date | None:
+        """P items: the last completion (skipped rounds don't count)."""
+        return next((p.closed for p in reversed(self.done) if not p.skipped), None)
+
     def end_delay(self, on: date) -> None:
         """Lift a delay that has run out by `on`."""
-        if self.pause and self.pause.kind == "delayed" and self.pause.until is not None and self.pause.until <= on:
+        if self.pause and self.pause.until and self.pause.until <= on:
             self.resumed, self.pause = self.pause.until, None
+
+    def hold_round(self, lead: int) -> None:
+        """Hold the open round back until the delay in force, if any, ends."""
+        if self.round and self.pause and self.pause.until:
+            self.round = self.round.postponed(self.pause.until, lead)
 
 
 def replay(item: Item, end: date, lead: int = 14) -> State:
@@ -170,8 +185,7 @@ def replay(item: Item, end: date, lead: int = 14) -> State:
             s.pause = Pause("deferred", e.date)
         elif e.event == "delayed":
             s.pause = Pause("delayed", e.date, from_iso(e.data.get("until")))
-            if s.round is not None and s.pause.until is not None:
-                s.round = s.round.postponed(s.pause.until, lead)
+            s.hold_round(lead)
         elif e.event == "rescheduled":
             sched = Schedule.load(e.data["to"])
             last = s.done[-1] if s.done else None
@@ -179,8 +193,7 @@ def replay(item: Item, end: date, lead: int = 14) -> State:
                        else sched.first_round(item.start_date() or e.date, lead))
             if s.round is None and s.status:  # now as needed, with work underway
                 s.round = sched.on_demand(e.date)
-            if s.round is not None and s.pause and s.pause.kind == "delayed" and s.pause.until is not None:
-                s.round = s.round.postponed(s.pause.until, lead)
+            s.hold_round(lead)
         elif e.event == "resumed" and s.pause:
             if sched and s.pause.kind == "deferred":
                 if s.round is None or s.round.deadline < e.date:  # restart rather than backlog
@@ -389,12 +402,6 @@ def closing_note(item: Item, on: date | None) -> str:
                  if e.event == "completed" and e.date == on), "")
 
 
-def pause_at(item: Item, end: date, lead: int = 14) -> Pause | None:
-    """The deferral or delay in force on `end`, if any (None for closed items)."""
-    s = replay(item, end, lead)
-    return None if s.closed else s.pause
-
-
 @dataclass
 class Section:
     """One summary table: a category and its rows."""
@@ -435,6 +442,6 @@ def build_summary(store: Store, d: date) -> Summary:
     for item in store.items():
         if row := evaluate(item, start, end, lead):
             summary.sections[item.prefix].rows.append(row)
-        elif item.category.biweekly and (pause := pause_at(item, end, lead)):
+        elif item.category.biweekly and (pause := replay(item, end, lead).active_pause):
             summary.paused.append((item, pause))
     return summary

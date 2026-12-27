@@ -41,8 +41,8 @@ class TablePiece:
     name: str
     last_column: str
     rows: list[TableRow]
-    continued: bool = False
-    widths: tuple[str, str, str] = ("0.42in", "0.98in", "1.0in")  # Item, Evolution, last column
+    continued: bool
+    widths: tuple[str, str, str]  # Item, Evolution, last column
 
 
 @dataclass
