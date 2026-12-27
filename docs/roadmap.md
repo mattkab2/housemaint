@@ -12,8 +12,16 @@ repository can be shared. Details are in
 
 ## Next
 
-Nothing planned. A maintainability pass (less code, comments current)
-follows each release; 1.7.0's was done 2026-12-24.
+A maintainability pass (less code, comments current) follows each release;
+1.7.0's was done 2026-12-24.
+
+- **Bug: the start-up check can trip over the app's own lock** (seen
+  2026-12-27 on 1.7.0). `addon.log_checks` runs in its own thread while the
+  start-up push refreshes `export/status.json`, so it can log
+  `ERROR .lock: lock file present (0 s old)`. The data is fine, but any
+  error also makes the check skip its test build of the next report. Have
+  the start-up check wait for the lock to clear, or run it before the push
+  thread starts.
 
 ## Defects: decisions (2026-12-12)
 
