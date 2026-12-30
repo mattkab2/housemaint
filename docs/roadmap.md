@@ -23,6 +23,60 @@ A maintainability pass (less code, comments current) follows each release;
   the start-up check wait for the lock to clear, or run it before the push
   thread starts.
 
+- **One item editor** (owner, 2026-12-30). Editing depends on where you
+  start: the New item form has no procedure, reference or consumables; the
+  Schedules editor has those plus type and schedule, but no title; the Notes
+  tab edits procedure and reference again, beside per-period text; title,
+  origin, and a defect's severity and source each have a dialog of their own.
+  Only the Notes tab warns about unsaved edits, and saving on Schedules
+  leaves the item you came from.
+  *Recommended:* one dialog, opened by New item, an Edit button on the item's
+  panel, and Edit on Schedules. Same groups in the same order everywhere,
+  hiding those that don't apply to the category: basics (title, type, origin,
+  severity, source), schedule, instructions (procedure, reference,
+  consumables). Ask "Takes effect on" only when the schedule changed. One
+  Save, one commit, only changed fields recorded; warn before discarding
+  edits; return to the page it was opened from. The Notes tab keeps only
+  comments and next steps, the text that changes each period. The rename,
+  origin and defect dialogs go away.
+- **Procedures in blocks, some optional** (owner, 2026-12-30). A procedure is
+  a flat list of steps: a heading typed into it prints with its own tick box,
+  and typed step numbers are dropped, so "after step 5" points at nothing.
+  Work that belongs together (clean the filters; replace a bulb if one is
+  out) shouldn't have to be split into separate tasks.
+  *Recommended:* keep one text field and add two line forms: `## Heading`
+  starts a block, `## If needed: Heading` an optional one. On the sheet,
+  headings print bold without a tick box, steps are numbered through the
+  whole procedure beside their boxes, and an optional block gets a "not
+  needed" box. Existing procedures print as before apart from the numbers,
+  and the data format doesn't change. Give the panel a Procedure tab showing
+  the same blocks read-only, with the reference (web addresses as links) and
+  consumables under it; today they can only be read in an edit box.
+
+## Proposed
+
+Suggested 2026-12-30, not yet agreed.
+
+- **Consumables replaced only if needed.** Every consumable on an interval,
+  yearly or as-needed task counts as replaced each time the task is done, so
+  a spare bulb is reported to Home Assistant as new after every cleaning.
+  Record a replacement doesn't correct that: only the parts of seasonal tasks
+  are tracked one by one.
+  *Recommended:* extend the `@` form: `Bulb: G9 40 W @ if needed`. Complete
+  lists the task's consumables on every kind of schedule, with these set to
+  "Not replaced". Home Assistant gets their real last-replaced date and no
+  due date or life. Changes the data format, so it needs a migration check.
+  Goes well with optional blocks.
+- **New item from a pasted draft.** A task written elsewhere has to be copied
+  in field by field.
+  *Recommended:* after the one editor, a Paste draft box that fills it from
+  labeled text (`Title:`, `Schedule:`, `Consumables:`, `Procedure:`) for
+  review before saving. The same parser could take a list, which would cover
+  the deferred bulk entry of defects.
+
+Suggested order: the one editor, then procedure blocks (which add to it),
+then these two.
+
 ## Defects: decisions (2026-12-12)
 
 - IDs `D001`, ...; `severity` hazard, major or minor (required); `source`
