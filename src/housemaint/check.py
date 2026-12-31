@@ -27,7 +27,7 @@ from .render import (
     pdf_problem,
 )
 from .schedule import Schedule
-from .store import ReportRecord, Store
+from .store import LOCK_TIMEOUT, ReportRecord, Store
 
 
 @dataclass
@@ -111,6 +111,22 @@ def _link_problems(items: dict[str, Item]) -> list[Problem]:
     return out
 
 
+def _stuck_lock(store: Store) -> bool | None:
+    """None if the data folder isn't locked, or a change in progress lets go of
+    it in time (at start-up the app itself makes some); else whether the lock
+    was left behind (True) or is still held (False)."""
+    deadline = time.monotonic() + LOCK_TIMEOUT
+    while True:
+        try:
+            if store.stale_lock():
+                return True
+        except FileNotFoundError:
+            return None
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.2)
+
+
 def run_checks(store: Store, today: date | None = None, compile_test: bool = False) -> list[Problem]:
     """Check config, every item and report file, leftovers and tools, then
     dry-run the next report (and compile it if `compile_test`)."""
@@ -169,13 +185,10 @@ def run_checks(store: Store, today: date | None = None, compile_test: bool = Fal
         if rec.pdf and not (store.reports_dir / rec.pdf).exists():
             warn(where, f"issued PDF {rec.pdf} is missing")
 
-    lock = store.root / ".lock"
-    if lock.exists():
-        age = time.time() - lock.stat().st_mtime
-        stale = store.stale_lock()
-        (warn if stale else err)(".lock", f"lock file present ({int(age)} s old); " + (
+    if (stale := _stuck_lock(store)) is not None:
+        (warn if stale else err)(".lock", "lock file present; " + (
             "left by a program that has stopped; the next change clears it" if stale
-            else "another change may be running"))
+            else f"another change has been running for over {LOCK_TIMEOUT} s"))
     if store.is_git_repo() and not shutil.which("git"):
         warn("git", "the data folder is versioned but git isn't installed here, "
                     "so changes made on this machine aren't being recorded")

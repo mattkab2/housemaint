@@ -44,7 +44,7 @@
   </div>
 </div>
 {% if panel %}{% include "_panel.html" %}{% endif %}
-{% include "_new_item.html" %}
+{% include "_editor.html" %}
 {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}
 <div class="snack {{ 'error' if messages|selectattr(0, 'equalto', 'error')|list }}" role="status">
   {% for cat, m in messages %}<span>{{ m }}</span>{% endfor %}

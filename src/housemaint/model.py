@@ -9,7 +9,7 @@ One item is stored as one JSON file, e.g. items/Q003.json:
       "schedule": null,                       # P items only, see schedule.py
       "comments": "free text, rewritten each period",
       "next_steps": "free text, rewritten each period",
-      "procedure": "standing steps, one per line (printed with tick boxes)",
+      "procedure": "standing steps, one per line; see procedure_blocks",
       "reference": "standing notes: part numbers, sizes, contractor contacts",
       "enclosures": [{"title": "...", "file": "Q003/receipt.pdf", "added": "2026-07-16"}],
       "consumables": [{"name": "Furnace filter", "part": "16x25x1 MERV 8",
@@ -243,6 +243,55 @@ TEXT_FIELDS = {"comments": "Comments", "next_steps": "Next steps",
                "procedure": "Procedure", "reference": "Reference"}
 
 
+# A procedure line that starts a block, and what a step may start with that isn't printed.
+_BLOCK_RE = re.compile(r"^\s*##(?!#)\s*(.*\S)")
+_STEP_PREFIX = re.compile(r"^\s*(?:[-*•]|\[\s?\]|\d+[.)])\s*")
+
+
+@dataclass
+class Block:
+    """Steps of a procedure that belong together, under an optional heading."""
+    heading: str = ""
+    first: int = 1            # the first step's number; steps are numbered through the procedure
+    steps: list[str] = field(default_factory=list)
+
+    @property
+    def optional(self) -> bool:
+        """Done only when needed ("## If needed: Replace a bulb")?"""
+        return re.match(r"if needed\b", self.heading, re.IGNORECASE) is not None
+
+
+def procedure_blocks(text: str) -> list[Block]:
+    """A procedure's blocks: one step per non-blank line, without its leading
+    bullet, [ ] or number; a "## Heading" line starts a new block."""
+    blocks, count = [Block()], 0
+    for line in filter(str.strip, text.splitlines()):
+        if m := _BLOCK_RE.match(line):
+            blocks.append(Block(m[1], count + 1))
+        elif step := _STEP_PREFIX.sub("", line).strip():
+            blocks[-1].steps.append(step)
+            count += 1
+    return [b for b in blocks if b.heading or b.steps]
+
+
+def parse_consumables(text: str) -> list[dict]:
+    """Consumables from lines like "Furnace filter: 16x25x1 MERV 8 @ Fall" (the
+    part after the colon and the seasons after the @ are optional)."""
+    found = []
+    for line in text.splitlines():
+        line, _, seasons = line.partition("@")
+        name, _, part = line.partition(":")
+        if name.strip():
+            c: dict[str, Any] = {"name": name.strip(), "part": part.strip()}
+            if seasons.strip():
+                c["seasons"] = [S.normalize(x) for x in re.split(r"[,/]", seasons) if x.strip()]
+            found.append(c)
+    names = [c["name"] for c in found]
+    if len(set(names)) != len(names):
+        raise ValueError("Give each consumable a different name")
+    return found
+
+
 @dataclass
 class Item:
     """A maintenance item: R (corrective), Q (proactive), P (ongoing) or D (defect)."""
@@ -412,27 +461,16 @@ class Item:
                 setattr(self, name, value)
                 self.add_event(when, "updated", field=name)
 
-    def set_consumables(self, text: str, when: date) -> None:
-        """Replace the consumables from lines like "Furnace filter: 16x25x1 MERV 8"
-        (the part after the colon is optional), recording an "updated" event if
-        they changed."""
+    def set_consumables(self, text: str, when: date, schedule: Schedule | None = None) -> None:
+        """Replace the consumables (see parse_consumables), recording an "updated"
+        event if they changed. `schedule` is the one they have to fit when it's
+        about to change too."""
         if not self.recurring and text.strip():
             raise ValueError(f"{self.id} is not an ongoing (P) item; only those replace consumables")
-        new, old = [], self.consumables
-        for line in text.splitlines():
-            line, _, seasons = line.partition("@")
-            name, _, part = line.partition(":")
-            if name.strip():
-                c: dict[str, Any] = {"name": name.strip(), "part": part.strip()}
-                if seasons.strip():
-                    c["seasons"] = [S.normalize(x) for x in re.split(r"[,/]", seasons) if x.strip()]
-                new.append(c)
-        names = [c["name"] for c in new]
-        if len(set(names)) != len(names):
-            raise ValueError("Give each consumable a different name")
+        new, old = parse_consumables(text), self.consumables
         self.consumables = new
         try:
-            self._check_part_seasons(self.schedule)
+            self._check_part_seasons(schedule or self.schedule)
         except ValueError:
             self.consumables = old
             raise

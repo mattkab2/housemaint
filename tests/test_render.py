@@ -8,8 +8,8 @@ from pathlib import Path
 
 from housemaint import actions
 from housemaint.latex import rich, tex
-from housemaint.model import Item
-from housemaint.render import _procedure_steps, build_packet, compile_pdf, render_pdf
+from housemaint.model import Item, procedure_blocks
+from housemaint.render import build_packet, compile_pdf, render_pdf
 from housemaint.schedule import Interval, Seasonal
 from housemaint.store import ReportRecord, Store
 
@@ -33,8 +33,15 @@ class EscapeTests(unittest.TestCase):
         self.assertEqual(rich("  \n"), "")
 
     def test_procedure_steps(self):
-        steps = _procedure_steps("1. Turn off\n- Swap filter\n[ ] Date it\n\n  Turn on  ")
-        self.assertEqual(steps, ["Turn off", "Swap filter", "Date it", "Turn on"])
+        [block] = procedure_blocks("1. Turn off\n- Swap filter\n[ ] Date it\n\n  Turn on  ")
+        self.assertEqual((block.heading, block.steps), ("", ["Turn off", "Swap filter", "Date it", "Turn on"]))
+        self.assertEqual(procedure_blocks(" \n"), [])
+
+    def test_procedure_blocks(self):
+        blocks = procedure_blocks("Cool down\n## Filters\nSoak\nRinse\n##if needed: Bulb\nSwap it\n## Finish\n### Not a heading")
+        self.assertEqual([(b.heading, b.optional, b.first, b.steps) for b in blocks],
+                         [("", False, 1, ["Cool down"]), ("Filters", False, 2, ["Soak", "Rinse"]),
+                          ("if needed: Bulb", True, 4, ["Swap it"]), ("Finish", False, 5, ["### Not a heading"])])
 
 
 @unittest.skipUnless(shutil.which("pdflatex"), "pdflatex not installed")
@@ -52,7 +59,7 @@ class CompileTests(unittest.TestCase):
                   origin=date(2026, 10, 10))
         it.add_log(date(2026, 10, 11), "½ inch tube, 2nd floor, café, 45° elbow")
         it.comments = "- one\n  - two\n    - three\n\nPara"
-        it.procedure = "Step with & and %\nSecond step"
+        it.procedure = "Step with & and %\n[Bracketed] step\n## If needed: 50% & up\nThird\n## Empty"
         it.reference = "- Part #12_34"
         self.store.save(it)
         self.store.save(Item(id="P-HVAC01", title="Overdue thing", origin=date(2026, 6, 1),

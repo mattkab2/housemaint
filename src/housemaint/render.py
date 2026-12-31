@@ -33,7 +33,7 @@ from .engine import (
 )
 from .latex import rich, tex
 from .layout import TableRow, paginate
-from .model import SEVERITIES
+from .model import SEVERITIES, procedure_blocks
 from .store import Store
 
 # Enclosures that can be printed. Markdown is rendered to a PDF first (see _markdown_pdf).
@@ -43,7 +43,6 @@ PRINTABLE = {".pdf": "pdf", ".png": "image", ".jpg": "image", ".jpeg": "image",
 ENCLOSURE_MODES = ("new", "all", "none")
 TEMPLATES = Path(__file__).parent / "templates"
 QRCODE_STY = TEMPLATES / "qrcode.sty"  # LaTeX package shipped along, so no TeX install needs it
-_STEP_PREFIX = re.compile(r"^\s*(?:[-*•]|\[\s?\]|\d+[.)])\s*")
 
 
 class LatexError(RuntimeError):
@@ -117,11 +116,6 @@ def _summary_cells(row: Row) -> list[str]:
     """The four summary-table cells for a row; overdue rows are bold."""
     cells = [f"\\mbox{{{row.item.id}}}", tex(row.item.title), tex(row.evolution), tex(row.item.last_cell)]
     return [f"\\textbf{{{c}}}" for c in cells] if row.overdue else cells
-
-
-def _procedure_steps(text: str) -> list[str]:
-    """One step per non-blank line; leading bullets, [ ] or numbers are dropped."""
-    return [tex(_STEP_PREFIX.sub("", line).strip()) for line in text.splitlines() if line.strip()]
 
 
 def _sheet_meta(row: Row) -> str:
@@ -219,7 +213,9 @@ def _sheet(row: Row, store: Store, cfg: dict, window: tuple[date, date],
         "past_hidden": len(row.past_rounds) - len(past),
         "comments": rich(item.comments),
         "next_steps": rich(item.next_steps),
-        "procedure": _procedure_steps(item.procedure),
+        "procedure": [{"heading": tex(b.heading), "optional": b.optional,
+                       "steps": [(n, tex(step)) for n, step in enumerate(b.steps, b.first)]}
+                      for b in procedure_blocks(item.procedure)],
         "reference": rich(item.reference),
         "consumables": [tex(c["name"]) + (f" \\textendash\\ {tex(c['part'])}" if c.get("part") else "")
                         for c in (row.parts if item.part_seasons and row.parts is not None else item.consumables)],

@@ -61,9 +61,28 @@ class ActionTests(unittest.TestCase):
 
     def test_unchanged_text_records_nothing(self):
         actions.create_item(self.store, "R", "Deck", date(2026, 9, 1), today=date(2026, 9, 1))
-        actions.set_texts(self.store, "R001", {"comments": "Rot at post 3"}, date(2026, 10, 1))
-        it = actions.set_texts(self.store, "R001", {"comments": "Rot at post 3\r\n", "reference": "\n"}, date(2026, 10, 2))
+        actions.edit_item(self.store, "R001", {"comments": "Rot at post 3"}, date(2026, 10, 1))
+        it, _ = actions.edit_item(self.store, "R001", {"comments": "Rot at post 3\r\n", "reference": "\n", "title": "Deck",
+                                                       "origin": date(2026, 9, 1)}, date(2026, 10, 2))
         self.assertEqual(len(it.history), 1)
+
+    def test_schedule_and_consumables_change_together(self):
+        d = date(2026, 10, 1)
+        actions.create_item(self.store, "P", "Filters", d, Seasonal(["fall"]), type_code="HVAC", today=d,
+                            procedure="Swap\r\n", consumables="Panel: #12 @ Fall")
+        it = self.store.get("P-HVAC01")
+        self.assertEqual((it.procedure, it.consumables_text, it.history), ("Swap", "Panel: #12 @ Fall", []))
+        for schedule, parts in ((Seasonal(["spring"]), "Panel: #12 @ Spring"), (Interval(90, "days"), "Panel: #12")):
+            it, _ = actions.edit_item(self.store, it.id, {"schedule": schedule, "consumables": parts}, d)
+            self.assertEqual((it.schedule, it.consumables_text), (schedule, parts))
+
+    def test_a_refused_edit_changes_nothing(self):
+        d = date(2026, 10, 1)
+        actions.create_item(self.store, "P", "Filters", d, Interval(90, "days"), type_code="HVAC", today=d)
+        before = self.store.get("P-HVAC01").to_dict()
+        with self.assertRaisesRegex(ValueError, "different name"):
+            actions.edit_item(self.store, "P-HVAC01", {"type_code": "APPL", "title": "New", "consumables": "A\nA"}, d)
+        self.assertEqual(self.store.get("P-HVAC01").to_dict(), before)
 
     def test_unprintable_pdfs_are_refused(self):
         self.store.save(Item("R001", "Deck", date(2026, 9, 1)))

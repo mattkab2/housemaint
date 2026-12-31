@@ -43,6 +43,7 @@ class WebTests(unittest.TestCase):
 
     def test_every_page_renders(self):
         for url in ("/", "/?item=R001", "/?item=P-HVAC01&tab=notes", "/?item=P-HVAC01&tab=files",
+                    "/?item=P-HVAC01&tab=procedure&edit=P-HVAC01", "/items?edit=R001",
                     "/?item=P-HVAC01&tab=history", "/items", "/items?q=deck&cat=R&state=open",
                     "/schedules", "/schedules?edit=P-HVAC01", "/reports"):
             r = self.client.get(url, headers=self.headers)
@@ -61,7 +62,7 @@ class WebTests(unittest.TestCase):
         page = self.client.get("/?item=R001", headers=prefix).data.decode()
         self.assertIn('name="next" value="/?item=R001"', page)
         for url, form in (("/item/R001/log", {"text": "Checked posts"}),
-                          ("/item/R001/text", {"comments": "Rot at post 3"}),
+                          ("/item/R001/edit", {"comments": "Rot at post 3"}),
                           ("/item/R001/event", {"verb": "complete"}),
                           ("/item/R001/log", {"text": ""})):                 # an error goes back too
             with self.client.post(url, data={**form, "next": "/?item=R001"}, headers=prefix) as r:
@@ -107,7 +108,7 @@ class WebTests(unittest.TestCase):
                                      "next": "/"})
         self.assertEqual(r.status_code, 302)
         self.assertFalse([i for i in self.store.items() if i.title == "No type"])
-        self.post("/item/P-HVAC02/schedule", {"type_code": "EXTR", "kind": "seasonal", "seasons": ["fall", "spring"],
+        self.post("/item/P-HVAC02/edit", {"type_code": "EXTR", "kind": "seasonal", "seasons": ["fall", "spring"],
                                               "notice": "0", "effective": TODAY.isoformat()})
         it = self.store.get("P-HVAC02")                           # found under its old ID
         self.assertEqual(it.id, "P-EXTR01")
@@ -128,24 +129,53 @@ class WebTests(unittest.TestCase):
         self.assertEqual(r.status_code, 400)
 
     def test_schedule_editor_records_a_dated_change(self):
-        self.post("/item/P-HVAC01/schedule", {"kind": "interval", "every": "60", "unit": "days", "notice": "14",
-                                          "effective": TODAY.isoformat(), "procedure": "Swap filter\nDate it",
+        self.post("/item/P-HVAC01/edit", {"kind": "interval", "every": "60", "unit": "days", "notice": "14",
+                                          "effective": (TODAY - timedelta(days=2)).isoformat(), "procedure": "Swap filter\nDate it",
                                           "reference": "16x25x1"})
         it = self.store.get("P-HVAC01")
         self.assertEqual((it.schedule.every, it.schedule.notice, it.procedure), (60, 14, "Swap filter\nDate it"))
         self.assertEqual([e.event for e in it.history], ["completed", "rescheduled", "updated", "updated"])
+        self.assertEqual([e.date for e in it.history[1:]], [TODAY - timedelta(days=2), TODAY, TODAY])
         page = self.client.get("/schedules").data.decode()
         self.assertIn("Every 60 days", page)
         self.assertIn("Overdue since", page)  # 80 days since last done > 60
 
     def test_one_save_for_the_notes(self):
-        self.post("/item/R001/text", {"comments": "Rot", "reference": "4x4"})
-        self.post("/item/R001/text", {"comments": "Rot", "next_steps": "Buy post"})  # reference not sent: kept
+        self.post("/item/R001/edit", {"comments": "Rot", "reference": "4x4"})
+        self.post("/item/R001/edit", {"comments": "Rot", "next_steps": "Buy post"})  # reference not sent: kept
         it = self.store.get("R001")
         self.assertEqual((it.comments, it.next_steps, it.reference), ("Rot", "Buy post", "4x4"))
         self.assertEqual([e.data["field"] for e in it.history], ["comments", "reference", "next_steps"])
-        r = self.post("/item/R001/text", {"next": "/?item=R001"})
+        r = self.post("/item/R001/edit", {"next": "/?item=R001", "panel": "1", "tab": "notes"})
         self.assertEqual(r.headers["Location"], "/?item=R001&tab=notes")
+
+    def test_editor_returns_to_the_page_it_was_opened_from(self):
+        for sent, back in (({"next": "/schedules?edit=P-HVAC02"}, "/schedules"),
+                           ({"next": "/items?q=gut&item=P-HVAC02&edit=P-HVAC02", "panel": "1", "tab": "files"},
+                            "/items?q=gut&item=P-EXTR01&tab=files")):
+            r = self.post("/item/P-HVAC02/edit", {"title": "Gutters", "type_code": "EXTR", **sent})
+            self.assertEqual(r.headers["Location"], back)
+        page = self.client.get("/?item=R001&edit=R001").data.decode()
+        self.assertIn('href="/?item=R001&amp;tab=files"', page)      # links don't open the editor again
+
+    def test_editor_errors_leave_the_page_open(self):
+        script = {**self.headers, "X-From-Script": "1"}
+        r = self.client.post("/item/P-HVAC02/edit", data={"title": "New", "kind": "seasonal"}, headers=script)
+        self.assertEqual((r.status_code, self.store.get("P-HVAC02").title), (400, "Gutters"))
+        self.assertIn("season", r.data.decode())
+        r = self.client.post("/item/P-HVAC02/edit", data={"title": "New", "next": "/schedules"},
+                             headers={**script, "X-Ingress-Path": "/api/x"})
+        self.assertEqual((r.status_code, r.data), (200, b"/api/x/schedules"))
+        self.assertIn(b"P-HVAC02: saved", self.client.get("/schedules").data)
+
+    def test_procedure_tab(self):
+        self.post("/item/R001/edit", {"procedure": "Cool <down>\n## If needed: Bulb\nSwap it",
+                                      "reference": "See https://example.com/a?b=1 <now>"})
+        page = self.client.get("/?item=R001&tab=procedure").data.decode()
+        self.assertIn("<li>Cool &lt;down&gt;</li>", page)
+        self.assertIn('<ol start="2"><li>Swap it</li>', page)
+        self.assertIn('href="https://example.com/a?b=1"', page)
+        self.assertIn("&lt;now&gt;", page)
 
     def test_refused_upload_keeps_the_others(self):
         files = [(io.BytesIO(b"%PDF-1.4 /Encrypt"), "locked.pdf"), (io.BytesIO(b"%PDF-1.4"), "ok.pdf")]

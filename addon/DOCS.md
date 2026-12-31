@@ -57,15 +57,38 @@ link.
 Repairs and improvements are R001, Q001, ... Ongoing tasks carry their type:
 P-HVAC01, P-PLMB01, ... (APPL appliances, ELEC electrical, EXTR exterior, HVAC
 heating and cooling, INTR interior, PLMB plumbing, SAFE safety, YARD yard).
-Change a task's type in its Schedules editor; it gets a new ID, and the old one
+Change a task's type in the item editor; it gets a new ID, and the old one
 (including on printed QR codes) still finds it.
+
+## Editing items and procedures
+
+The pencil at the top of an item's panel, **Edit** on the Schedules page and
+**New item** open the same form. Save records only what you edited.
+
+A procedure has one step per line. A line that starts with `##` is a heading:
+
+```
+Switch the hood off and let it cool.
+## Clean the filters
+Soak in hot soapy water, rinse and drip dry.
+## If needed: Replace a bulb
+Turn off the circuit breaker.
+Swap the bulb and turn the breaker back on.
+## Finish
+Refit the filters.
+```
+
+Steps are numbered through the whole procedure, here 1 to 5. On the sheet, a
+block that starts with "If needed" has a "Not needed" box beside its heading.
+A block runs until the next heading, so give the steps after an optional block
+a heading of their own.
 
 ## Related items
 
 **More → Link to another item** in an item's panel links two related items,
 for example a repair and the recurring check it calls for. Each lists the
 other under **Related** (a tap opens it) and on its printed sheet. The New
-item dialog can link a new item to the one that's open. Links don't change
+item form can link a new item to the one that's open. Links don't change
 the report.
 
 ## On a phone
@@ -83,7 +106,7 @@ It's a paper aid, so nothing is stored.
 ## Consumables in Home Assistant
 
 An ongoing task can list the consumables it replaces each time it's done
-(Schedules page, **Edit**, "Consumables": one per line, `Name: part`, e.g.
+(item editor, "Consumables": one per line, `Name: part`, e.g.
 `Furnace filter: 16x25x1 MERV 8`). The list prints on the task's sheet, and the
 task is reported to Home Assistant over MQTT.
 

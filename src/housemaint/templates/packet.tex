@@ -38,6 +38,7 @@
   \topsep 0pt \partopsep 0pt \parsep 0pt \itemsep 0pt}
 \let\@listi\@listI
 \newcommand{\compactlists}{\let\@listi\@listI}
+\newcommand{\keepwithlist}{\@beginparpenalty=10000 }% no page break before the next list
 % Sheet footer: item, report date, page x of y.
 \newcommand{\sheetfoot}{}
 \def\ps@sheet{\let\@oddhead\@empty\let\@evenhead\@empty
@@ -53,6 +54,12 @@
     \sffamily\bfseries\strut #1}}}\par}
 \newcommand{\tickbox}{\raisebox{-0.5pt}{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.6pt}%
   \fbox{\rule{0pt}{8pt}\rule{8pt}{0pt}}}}
+% A procedure: a heading (with a "not needed" box if it's optional), kept with the
+% first step below it, and steps numbered beside their tick boxes.
+\newcommand{\blockheading}[2]{\vspace{6pt}\textbf{#1}\quad{\small #2}\par\nopagebreak}
+\newenvironment{steps}{\keepwithlist\begin{list}{}{\setlength{\leftmargin}{3em}\setlength{\labelwidth}{2.5em}%
+  \setlength{\labelsep}{0.5em}\setlength{\topsep}{4pt}\setlength{\itemsep}{3pt}\setlength{\parsep}{0pt}%
+  \renewcommand{\makelabel}[1]{\tickbox\hfill ##1}}}{\end{list}}
 \newcommand{\sheetheading}[1]{\vspace{14pt}\textbf{#1}\par}
 
 \newlength{\colwidth}
@@ -214,12 +221,18 @@ Item & Title & Evolution & << t.last_column >>\\
 
 <% if s.procedure %>
 \sheetheading{Procedure:}
-\begin{list}{\tickbox}{\setlength{\leftmargin}{1.7em}\setlength{\labelwidth}{1.2em}\setlength{\labelsep}{0.5em}%
-  \setlength{\topsep}{4pt}\setlength{\itemsep}{3pt}\setlength{\parsep}{0pt}}
-<% for step in s.procedure %>
-\item << step >>
+<% for b in s.procedure %>
+<% if b.heading %>
+\blockheading{<< b.heading >>}{<% if b.optional %>\tickbox\enspace Not needed<% endif %>}
+<% endif %>
+<% if b.steps %>
+\begin{steps}
+<% for n, step in b.steps %>
+\item[<< n >>.] << step >>
 <% endfor %>
-\end{list}
+\end{steps}
+<% endif %>
+<% endfor %>
 <% endif %>
 <% if s.consumables %>
 \sheetheading{Consumables (<< s.consumables_heading >>):}

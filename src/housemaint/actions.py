@@ -14,12 +14,14 @@ from typing import Any
 
 from .engine import build_summary, due_parts, replay
 from .model import (
+    TEXT_FIELDS,
     Enclosure,
     Item,
     category_prefix,
     normalize_pages,
     normalize_severity,
     normalize_status,
+    parse_consumables,
 )
 from .render import check_pages, pdf_problem, render_pdf
 from .schedule import Schedule
@@ -50,10 +52,16 @@ def edit(store: Store, item_id: str, message: str, mutate: Callable[[Item], Any]
     return item, result
 
 
+def _clean(text: str) -> str:
+    """Text from a form or file, as stored."""
+    return text.replace("\r\n", "\n").strip("\n")
+
+
 def create_item(store: Store, category: str, title: str, origin: date,
                 schedule: Schedule | None = None, last_done: date | None = None,
                 first_log: str = "", by: str | None = None, today: date | None = None,
-                type_code: str = "", severity: str = "", source: str = "") -> Item:
+                type_code: str = "", severity: str = "", source: str = "",
+                procedure: str = "", reference: str = "", consumables: str = "") -> Item:
     """Create an item with the next free ID in its category (for an ongoing task,
     in its type). An origin earlier than `today` is recorded with a "created"
     event, so the item still shows as Created on the next report. `first_log`
@@ -61,8 +69,8 @@ def create_item(store: Store, category: str, title: str, origin: date,
     created" without one, so its sheet's log doesn't start empty. A defect
     needs a `severity` and may have a `source`."""
     prefix = category_prefix(category)
-    if prefix != "P" and (schedule or last_done or type_code):
-        raise ValueError("Only ongoing (P) items have a type, a schedule or a last-done date")
+    if prefix != "P" and (schedule or last_done or type_code or consumables.strip()):
+        raise ValueError("Only ongoing (P) items have a type, a schedule, a last-done date or consumables")
     if prefix != "D" and (severity or source.strip()):
         raise ValueError("Only defects (D items) have a severity and source")
     if prefix == "D":
@@ -72,7 +80,8 @@ def create_item(store: Store, category: str, title: str, origin: date,
     today = today or date.today()
     with store.lock():
         item = Item(store.next_id(prefix, type_code.strip().upper()), title.strip(), origin, schedule,
-                    severity=severity, source=source.strip())
+                    procedure=_clean(procedure), reference=_clean(reference),
+                    consumables=parse_consumables(consumables), severity=severity, source=source.strip())
         if origin and origin < today:
             item.add_event(today, "created", by)
         if last_done:
@@ -206,32 +215,40 @@ def set_notice(store: Store, item_id: str, days: int, when: date, by: str | None
     return edit(store, item_id, f"notice {days}d", mutate, by)[0]
 
 
-def rename(store: Store, item_id: str, title: str, when: date, by: str | None = None) -> tuple[Item, str]:
-    """Change an item's title; returns the item and its old title."""
+def edit_item(store: Store, item_id: str, changes: dict[str, Any], when: date,
+              effective: date | None = None, by: str | None = None) -> tuple[Item, str]:
+    """Change what an item is, as one commit. `changes` may hold title, origin (a
+    date or None), severity, source, schedule (a Schedule, in force from
+    `effective`, by default `when`), consumables (as text), type_code and the
+    TEXT_FIELDS; only those that differ are recorded. Returns the item and the
+    ID it had, which a new type changes (the old one keeps finding it)."""
 
     def mutate(item: Item) -> str:
-        """Rename; returns the old title."""
-        old = item.title
-        item.rename(when, title)
+        """Apply the changes; returns the old ID."""
+        old, schedule = item.id, changes.get("schedule")
+        if "title" in changes:
+            item.rename(when, changes["title"])
+        if "origin" in changes and changes["origin"] != item.origin:
+            item.correct_origin(changes["origin"], when)
+        if "severity" in changes or "source" in changes:
+            item.set_defect(changes.get("severity", item.severity), changes.get("source", item.source), when)
+        if "consumables" in changes:
+            item.set_consumables(changes["consumables"], when, schedule)
+        if schedule:
+            item.reschedule(schedule, effective or when)
+        for name in TEXT_FIELDS:
+            if name in changes:
+                item.set_text(name, _clean(changes[name]), when)
+        if "type_code" in changes:  # last: it moves files, so nothing may fail after it
+            if not item.recurring:
+                raise ValueError(f"{item.id} is not an ongoing (P) item, so it has no type")
+            code = changes["type_code"].strip().upper()
+            if code != item.type_code:
+                store.renumber(item, store.next_id("P", code), when)
         return old
 
-    return edit(store, item_id, f"renamed to '{title.strip()}'", mutate, by)
-
-
-def retype(store: Store, item_id: str, type_code: str, when: date, by: str | None = None) -> tuple[Item, str]:
-    """Move an ongoing task to another type, where it takes the next number.
-    Returns the item and its old ID (which keeps finding it)."""
-
-    def mutate(item: Item) -> str:
-        """Renumber into the new type; returns the old ID."""
-        if not item.recurring:
-            raise ValueError(f"{item.id} is not an ongoing (P) item, so it has no type")
-        old, code = item.id, type_code.strip().upper()
-        if code != item.type_code:
-            store.renumber(item, store.next_id("P", code), when)
-        return old
-
-    return edit(store, item_id, f"type {type_code.strip().upper()}", mutate, by)
+    names = ", ".join("type" if name == "type_code" else name.replace("_", " ") for name in changes)
+    return edit(store, item_id, f"edited {names}", mutate, by)
 
 
 def link(store: Store, item_id: str, other_id: str, when: date, by: str | None = None,
@@ -249,31 +266,6 @@ def link(store: Store, item_id: str, other_id: str, when: date, by: str | None =
         store.save(b)
         store.commit(f"{a.id} {verb} {b.id}" + (f" ({by})" if by else ""))
     return a, b
-
-
-def set_defect(store: Store, item_id: str, severity: str, source: str, when: date,
-               by: str | None = None) -> Item:
-    """Change a defect's severity and source."""
-    return edit(store, item_id, f"severity {severity.strip().lower()}",
-                lambda it: it.set_defect(severity, source, when), by)[0]
-
-
-def set_consumables(store: Store, item_id: str, text: str, when: date, by: str | None = None) -> Item:
-    """Replace an ongoing task's consumables (one per line, "Name: part")."""
-    return edit(store, item_id, "consumables updated",
-                lambda it: it.set_consumables(text.replace("\r\n", "\n"), when), by)[0]
-
-
-def set_texts(store: Store, item_id: str, texts: dict[str, str], when: date, by: str | None = None) -> Item:
-    """Replace any of comments, next_steps, procedure and reference; each one
-    that changed gets its own "updated" event."""
-
-    def mutate(item: Item) -> None:
-        """Set each text."""
-        for name, text in texts.items():
-            item.set_text(name, text.replace("\r\n", "\n").strip("\n"), when)
-
-    return edit(store, item_id, f"{', '.join(texts)} updated", mutate, by)[0]
 
 
 def enclose(store: Store, item_id: str, name: str, data: bytes, title: str, when: date,
@@ -338,7 +330,7 @@ def add_note(store: Store, d: date, text: str) -> ReportRecord:
 
 def set_notes(store: Store, d: date, notes: str) -> ReportRecord:
     """Replace a report's whole notes box."""
-    return _edit_notes(store, d, "notes edited", lambda old: notes.replace("\r\n", "\n").strip("\n"))
+    return _edit_notes(store, d, "notes edited", lambda old: _clean(notes))
 
 
 def _edit_notes(store: Store, d: date, message: str, change: Callable[[str], str]) -> ReportRecord:

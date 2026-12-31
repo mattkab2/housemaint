@@ -14,7 +14,7 @@
 {% endmacro %}
 
 {% macro schedule_fields(sched=None) %}
-{# Repeat settings shared by the New item and Schedules dialogs. #}
+{# The item editor's repeat settings. #}
 {% set kind = sched.kind if sched else 'seasonal' %}
 <div class="seg" role="radiogroup" aria-label="Repeats">
   <label><input type="radio" name="kind" value="seasonal" {{ 'checked' if kind == 'seasonal' }}>By season</label>

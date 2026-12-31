@@ -77,7 +77,7 @@ weeks before its season, shown as "Starts 09/21". A dated round appears four
 weeks before it's due instead of one report period. Finishing a round during
 its notice period counts for that round.
 
-**Changing a schedule.** `maint reschedule`, or Edit on the Schedules page,
+**Changing a schedule.** `maint reschedule`, or the item editor,
 records the change with the date it takes effect. Rounds already closed keep
 their labels. The open round is recalculated from the last completion under
 the new rules, so changing 90 days to 60 can make it due, or overdue, at once.
@@ -137,7 +137,10 @@ these additions:
   many earlier ones were left off. A **Past Rounds** table lists the last six
   rounds with their completion date and result.
 - **Related:** a line under the title lists the items it's linked to.
-- **Procedure:** standing steps, one per line, printed with tick boxes.
+- **Procedure:** standing steps, one per line, printed with tick boxes and
+  numbered through the whole procedure. A line `## Clean the filters` starts a
+  block of steps under that heading. `## If needed: Replace a bulb` starts an
+  optional block, whose heading prints with a "Not needed" box.
 - **Reference:** standing notes such as part numbers, filter sizes and
   contractor contacts.
 - **Enclosures:** numbered. Any PDF, PNG, JPG or Markdown (`.md`) file added
@@ -228,20 +231,19 @@ pages, with **New item** (or the `N` key) on all of them:
 
 - **Overview**: the live version of the next report. Click a row to open the
   item in a side panel, where you can add log entries (Enter adds one),
-  complete, skip, defer, delay or resume it, edit its text (one Save for
-  all of the Notes tab), attach files,
-  and fix entries from the History tab. **More → Link to another item** links
+  complete, skip, defer, delay or resume it, read its procedure, write
+  this period's comments and next steps (Notes tab), attach files,
+  and fix entries from the History tab. The pencil opens the **item editor**. **More → Link to another item** links
   two related items (R004 and the P-EXTR01 check it calls for, say): each lists
   the other under **Related**, a click opens it, and × removes the link. The
-  New item dialog can link the new item to the one that's open. Links are
+  New item form can link the new item to the one that's open. Links are
   recorded in both items' history but don't change the report.
 - **Items**: every item, including closed ones and defects, with search (`/`)
-  and filters. A defect's panel shows its severity and source (the pencil
-  changes them) and has **Close defect** instead of Complete.
+  and filters. A defect's panel shows its severity and source and has **Close defect** instead of Complete.
 - **Schedules**: every recurring task, with its rules, notice, last
-  completion, current round and the next three rounds. **Edit** changes the
-  rules, notice, procedure and reference from a chosen date. Rounds already
-  done keep their history; the open round is recalculated from the last
+  completion, current round and the next three rounds. **Edit** opens the item
+  editor. A change of schedule takes effect on the date you choose. Rounds
+  already done keep their history; the open round is recalculated from the last
   completion.
 - **Reports**: edit the upcoming report's notes, choose which sheets and
   enclosures to print (they start at the settings), preview the PDF, issue it,
@@ -257,6 +259,13 @@ pages, with **New item** (or the `N` key) on all of them:
   due twice (a 30-day filter, say) gets two lines and two sheets. Dated rounds
   show "Due 11/04" and seasonal ones "By 12/20" (the season's end). As-needed
   and deferred tasks, rounds already overdue, and R/Q items are left out.
+
+The **item editor** is one form, used for a new item and for changing any
+existing one: title, type, origin date, severity and source, then the schedule,
+then the instructions (procedure, reference and consumables). It shows only what
+applies to the item's category. Save records only the fields that were edited
+and returns to the page the editor was opened from. If something can't be saved,
+the editor stays open and says why.
 
 On a phone (where a scanned QR code lands) the rail becomes a bottom bar,
 report rows take two lines, and the item panel fills the screen, with its More
@@ -306,7 +315,7 @@ the release tagged `v<version>`. Moving from the pre-1.3.0 local add-on:
 ## Consumables in Home Assistant
 
 An ongoing task can list the consumables it replaces each time it's done
-(Schedules page, **Edit**, "Consumables": one per line, `Name: part`, e.g.
+(item editor, "Consumables": one per line, `Name: part`, e.g.
 `Furnace filter: 16x25x1 MERV 8`). The list prints on the task's sheet, and the
 task is reported to Home Assistant over MQTT.
 
@@ -436,7 +445,7 @@ Set `HOUSEMAINT_USER` to have command-line changes record who made them.
 Dates accept `2026-10-12`, `10/12/26` or `today`. In comments, next steps,
 reference and notes, a blank line starts a new paragraph, and lines starting
 with `- ` become bullets (indent two spaces per level). In a procedure, each
-line is one step.
+line is one step and `## ` starts a block (see *The task sheet*).
 
 ### config.json
 

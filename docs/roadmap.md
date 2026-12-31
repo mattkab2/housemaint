@@ -1,63 +1,22 @@
 # Roadmap
 
-Done through 1.7.0: the core (data format, rules, LaTeX packet, CLI,
+Done through 1.8.0: the core (data format, rules, LaTeX packet, CLI,
 checks, versioning), the web page, the Home Assistant add-on (installed
 from this repository), seasonal checklists, backdated reports, consumables
 over MQTT with per-part seasons and life, links between items, the phone
 layout, Markdown enclosures, the Copy on GitHub with `export/status.json`,
 defects (D items) with the Defects report, one Save for an item's notes,
-PDFs checked when attached, pages to print per enclosure, and made-up test data so the
+PDFs checked when attached, pages to print per enclosure, one item editor, procedures in blocks
+with a Procedure tab, and made-up test data so the
 repository can be shared. Details are in
 [addon/CHANGELOG.md](../addon/CHANGELOG.md).
 
 ## Next
 
 A maintainability pass (less code, comments current) follows each release;
-1.7.0's was done 2026-12-24.
+1.8.0's is due.
 
-- **Bug: the start-up check can trip over the app's own lock** (seen
-  2026-12-27 on 1.7.0). `addon.log_checks` runs in its own thread while the
-  start-up push refreshes `export/status.json`, so it can log
-  `ERROR .lock: lock file present (0 s old)`. The data is fine, but any
-  error also makes the check skip its test build of the next report. Have
-  the start-up check wait for the lock to clear, or run it before the push
-  thread starts.
-
-- **One item editor** (owner, 2026-12-30). Editing depends on where you
-  start: the New item form has no procedure, reference or consumables; the
-  Schedules editor has those plus type and schedule, but no title; the Notes
-  tab edits procedure and reference again, beside per-period text; title,
-  origin, and a defect's severity and source each have a dialog of their own.
-  Only the Notes tab warns about unsaved edits, and saving on Schedules
-  leaves the item you came from.
-  *Recommended:* one dialog, opened by New item, an Edit button on the item's
-  panel, and Edit on Schedules. Same groups in the same order everywhere,
-  hiding those that don't apply to the category: basics (title, type, origin,
-  severity, source), schedule, instructions (procedure, reference,
-  consumables). Ask "Takes effect on" only when the schedule changed. One
-  Save, one commit, only changed fields recorded; warn before discarding
-  edits; return to the page it was opened from. The Notes tab keeps only
-  comments and next steps, the text that changes each period. The rename,
-  origin and defect dialogs go away.
-- **Procedures in blocks, some optional** (owner, 2026-12-30). A procedure is
-  a flat list of steps: a heading typed into it prints with its own tick box,
-  and typed step numbers are dropped, so "after step 5" points at nothing.
-  Work that belongs together (clean the filters; replace a bulb if one is
-  out) shouldn't have to be split into separate tasks.
-  *Recommended:* keep one text field and add two line forms: `## Heading`
-  starts a block, `## If needed: Heading` an optional one. On the sheet,
-  headings print bold without a tick box, steps are numbered through the
-  whole procedure beside their boxes, and an optional block gets a "not
-  needed" box. Existing procedures print as before apart from the numbers,
-  and the data format doesn't change. Give the panel a Procedure tab showing
-  the same blocks read-only, with the reference (web addresses as links) and
-  consumables under it; today they can only be read in an edit box.
-
-## Proposed
-
-Suggested 2026-12-30, not yet agreed.
-
-- **Consumables replaced only if needed.** Every consumable on an interval,
+- **Consumables replaced only if needed** (agreed 2026-12-30). Every consumable on an interval,
   yearly or as-needed task counts as replaced each time the task is done, so
   a spare bulb is reported to Home Assistant as new after every cleaning.
   Record a replacement doesn't correct that: only the parts of seasonal tasks
@@ -67,15 +26,17 @@ Suggested 2026-12-30, not yet agreed.
   "Not replaced". Home Assistant gets their real last-replaced date and no
   due date or life. Changes the data format, so it needs a migration check.
   Goes well with optional blocks.
+
+## Proposed
+
+Suggested 2026-12-30, not yet agreed.
+
 - **New item from a pasted draft.** A task written elsewhere has to be copied
   in field by field.
-  *Recommended:* after the one editor, a Paste draft box that fills it from
+  *Recommended:* a Paste draft box in the item editor that fills it from
   labeled text (`Title:`, `Schedule:`, `Consumables:`, `Procedure:`) for
   review before saving. The same parser could take a list, which would cover
   the deferred bulk entry of defects.
-
-Suggested order: the one editor, then procedure blocks (which add to it),
-then these two.
 
 ## Defects: decisions (2026-12-12)
 

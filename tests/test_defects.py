@@ -77,13 +77,13 @@ class DefectTests(unittest.TestCase):
         self.assertEqual(item_status(self.store.get("D001"), D)["status"], "closed")
 
     def test_severity_and_source_changes_are_recorded(self):
-        item = actions.set_defect(self.store, "D001", "major", "Electrician", D)
+        item, _ = actions.edit_item(self.store, "D001", {"severity": "major", "source": "Electrician"}, D)
         self.assertEqual((item.severity, item.source), ("major", "Electrician"))
         self.assertEqual([e.data["field"] for e in item.history if e.event == "updated"], ["severity", "source"])
         with self.assertRaisesRegex(ValueError, "Unknown severity"):
-            actions.set_defect(self.store, "D001", "awful", "", D)
+            actions.edit_item(self.store, "D001", {"severity": "awful"}, D)
         with self.assertRaisesRegex(ValueError, "not a defect"):
-            actions.set_defect(self.store, "R001", "minor", "", D)
+            actions.edit_item(self.store, "R001", {"severity": "minor"}, D)
 
     def test_report_rows_open_first_by_severity(self):
         actions.create_item(self.store, "D", "Loose handrail", date(2026, 9, 3), severity="hazard", today=D)
@@ -150,7 +150,7 @@ class DefectTests(unittest.TestCase):
         page = client.get("/?item=D003").get_data(as_text=True)
         self.assertIn("Close defect", page)
         self.assertNotIn("Cancel item", page)
-        client.post("/item/D003/defect", data={"severity": "hazard", "source": "Painter"})
+        client.post("/item/D003/edit", data={"severity": "hazard", "source": "Painter"})
         self.assertEqual(self.store.get("D003").severity, "hazard")
         self.assertIn("Defects", client.get("/items?cat=D").get_data(as_text=True))
         self.assertIn("Defects report", client.get("/reports").get_data(as_text=True))

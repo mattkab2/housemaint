@@ -1,0 +1,76 @@
+{# The item editor: one form for New item and for editing any item, with the same
+   groups in the same order. A new item's fields follow the category chosen; an
+   existing item shows only its own. #}
+{% from "_macros.html" import schedule_fields, tag, type_field with context %}
+
+{% macro only(it, prefix) %}{% if not it %}data-show-when="category={{ prefix }}"{% endif %}{% endmacro %}
+
+{% macro editor(it=None) %}
+<dialog id="{{ 'edit-item' if it else 'new-item' }}" class="editor" {{ 'data-autoopen' if it }} aria-labelledby="{{ 'edit' if it else 'new' }}-title">
+  <h2 id="{{ 'edit' if it else 'new' }}-title">{% if it %}Edit {{ it.id }}{% else %}New item{% endif %}</h2>
+  <form method="post" action="{{ url_for('edit_item', item_id=it.id) if it else url_for('new_item') }}" data-guard {{ 'data-changes-only' if it }}>
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    {% if it and panel %}<input type="hidden" name="panel" value="1"><input type="hidden" name="tab" value="{{ panel.tab }}">{% endif %}
+    {% if not it %}
+    <div class="seg" role="radiogroup" aria-label="Category">
+      {% for p, label in (('R', 'Repair'), ('Q', 'Improvement'), ('P', 'Recurring task'), ('D', 'Defect')) %}
+      <label><input type="radio" name="category" value="{{ p }}" {{ 'checked' if (new or 'R') == p }}><span class="tag {{ p }}" style="min-width:0;height:20px;font-size:11.5px">{{ p }}</span>{{ label }}</label>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <label class="field">Title<input type="text" name="title" value="{{ it.title if it }}" required autocomplete="off" placeholder="Garage door opener sticks"></label>
+    {% if not it or it.recurring %}
+    <div {{ only(it, 'P') }}>
+      {{ type_field(it.type_code if it else '') }}
+      {% if it %}<p class="faint small" style="margin:6px 0 0">A new type gives the task a new ID; the old one keeps working, including on printed QR codes.</p>{% endif %}
+    </div>
+    {% endif %}
+    <div class="row"><label class="field">Origin date<input type="date" name="origin" value="{{ (it.origin.isoformat() if it.origin) if it else today.isoformat() }}"></label></div>
+    {% if not it or it.defect %}
+    <div class="row" {{ only(it, 'D') }}>
+      <label class="field">Severity<select name="severity">{% for key, label in SEVERITIES.items() %}<option value="{{ key }}" {{ 'selected' if key == (it.severity if it else 'minor') }}>{{ label }}</option>{% endfor %}</select></label>
+      <label class="field grow">Source <span class="faint">(how it was found; optional)</span><input type="text" name="source" value="{{ it.source if it }}" autocomplete="off" placeholder="Home inspection 05/2026"></label>
+      {% if not it %}<span class="faint small" style="flex-basis:100%">A known problem kept on file. It isn't on the biweekly report; the Defects report on the Reports page prints them all.</span>{% endif %}
+    </div>
+    {% endif %}
+    {% if not it or it.recurring %}
+    <fieldset {{ only(it, 'P') }} {{ 'data-together' if it }}>
+      <legend>Schedule</legend>
+      {{ schedule_fields(it.schedule if it else None) }}
+      {% if it %}
+      <label class="field" style="max-width:220px" data-when-edited>Takes effect on<input type="date" name="effective" value="{{ today.isoformat() }}" required></label>
+      {% else %}
+      <label class="field" style="max-width:220px">Last done<input type="date" name="last_done"></label>
+      {% endif %}
+    </fieldset>
+    {% endif %}
+    <details {{ 'open' if it }}>
+      <summary>Instructions{% if not it %} <span class="faint">(optional)</span>{% endif %}</summary>
+      <label class="field">Procedure <span class="faint">(one step per line; "## Heading" starts a block of steps, "## If needed: Heading" an optional one)</span><textarea name="procedure" rows="6">{{ it.procedure if it }}</textarea></label>
+      <label class="field">Reference <span class="faint">(part numbers, sizes, contacts, web addresses)</span><textarea name="reference" rows="3">{{ it.reference if it }}</textarea></label>
+      {% if not it or it.recurring %}
+      <label class="field" {{ only(it, 'P') }}><span>Consumables <span class="faint">(one per line, e.g. "Furnace filter: 16x25x1 MERV 8"; replaced every round, or only in some seasons with "@", e.g. "Water panel: #12 @ Fall". Tasks with consumables are reported to Home Assistant.)</span></span><textarea name="consumables" rows="2" placeholder="Furnace filter: 16x25x1 MERV 8">{{ it.consumables_text if it }}</textarea></label>
+      {% endif %}
+    </details>
+    {% if not it %}
+    <label class="field">First log entry <span class="faint" data-show-when="category!=P">(optional; "Item created" if left empty)</span><span class="faint" data-show-when="category=P">(optional)</span>
+      <textarea name="first_log" rows="2" placeholder="Noticed water staining under the window"></textarea></label>
+    {% if panel %}<label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="link_to" value="{{ panel.item.id }}" id="link-to-open">Link it to {{ panel.item.id }} ({{ panel.item.title }})</label>{% endif %}
+    {% endif %}
+    <div class="actions">
+      <button type="button" class="btn text" data-close>Cancel</button>
+      {% if it %}<button class="btn filled">Save</button>
+      {% else %}<button class="btn" name="another" value="1">Create and add another</button>
+      <button class="btn filled">Create</button>{% endif %}
+    </div>
+    <div class="actions" data-discard hidden>
+      <span class="grow">Discard what you've entered?</span>
+      <button type="button" class="btn text" data-keep>Keep editing</button>
+      <button type="button" class="btn text danger" data-discard-now>Discard</button>
+    </div>
+  </form>
+</dialog>
+{% endmacro %}
+
+{{ editor() }}
+{% if editing %}{{ editor(editing) }}{% endif %}

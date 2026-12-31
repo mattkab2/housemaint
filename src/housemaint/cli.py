@@ -187,8 +187,8 @@ def cmd_new(store: Store, a) -> int:
 def cmd_defect(store: Store, a) -> int:
     """Change a defect's severity or source."""
     item = store.get(a.id)
-    item = actions.set_defect(store, item.id, a.severity or item.severity,
-                              item.source if a.source is None else a.source, _date(a.date), by=BY)
+    changes = {"severity": a.severity or item.severity, "source": item.source if a.source is None else a.source}
+    item, _ = actions.edit_item(store, item.id, changes, _date(a.date), by=BY)
     print(f"{item.id}: {SEVERITIES[item.severity]}" + (f", source: {item.source}" if item.source else ""))
     return 0
 
@@ -203,14 +203,14 @@ def cmd_reschedule(store: Store, a) -> int:
 
 def cmd_retype(store: Store, a) -> int:
     """Move an ongoing task to another type (it gets a new ID; the old one still works)."""
-    item, old = actions.retype(store, a.id, a.type, _date(a.date), by=BY)
+    item, old = actions.edit_item(store, a.id, {"type_code": a.type}, _date(a.date), by=BY)
     print(f"{old} is now {item.id}" if old != item.id else f"{item.id}: type unchanged")
     return 0
 
 
 def cmd_consumables(store: Store, a) -> int:
     """Set what an ongoing task replaces each time ("Name: part"; none clears them)."""
-    item = actions.set_consumables(store, a.id, "\n".join(a.lines), _date(a.date), by=BY)
+    item, _ = actions.edit_item(store, a.id, {"consumables": "\n".join(a.lines)}, _date(a.date), by=BY)
     print(f"{item.id}: " + ("; ".join(item.consumables_text.splitlines()) or "no consumables"))
     return 0
 
@@ -285,7 +285,8 @@ def cmd_correct(store: Store, a) -> int:
 
 def cmd_rename(store: Store, a) -> int:
     """Change an item's title (shows as Renamed)."""
-    item, old = actions.rename(store, a.id, a.title, _date(a.date), by=BY)
+    old = store.get(a.id).title
+    item, _ = actions.edit_item(store, a.id, {"title": a.title}, _date(a.date), by=BY)
     print(f"{item.id}: '{old}' -> '{item.title}'")
     return 0
 
@@ -296,7 +297,7 @@ def cmd_set(store: Store, a) -> int:
         text = Path(a.file).read_text(encoding="utf-8")
     else:
         text = sys.stdin.read() if a.text == "-" else (a.text or "")
-    item = actions.set_texts(store, a.id, {FIELDS[a.field]: text}, _date(a.date), by=BY)
+    item, _ = actions.edit_item(store, a.id, {FIELDS[a.field]: text}, _date(a.date), by=BY)
     print(f"{item.id}: {a.field} updated")
     return 0
 

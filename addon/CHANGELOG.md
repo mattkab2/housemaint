@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.8.0
+
+- **One item editor.** New item, the pencil at the top of an item's panel and
+  Edit on the Schedules page all open the same form, with the same groups in
+  the same order: title, type, origin, severity and source; schedule;
+  instructions (procedure, reference, consumables). It replaces the separate
+  dialogs for renaming, the origin date and a defect's severity. A new item can
+  now be given its instructions when it's created.
+  - One Save makes one entry in the data folder's git history, and only the
+    fields you edited are recorded. "Takes effect on" appears only when the
+    schedule was changed, and applies only to the schedule.
+  - If something can't be saved, the editor stays open with the reason and
+    everything you typed. Cancel and Esc ask before discarding edits.
+  - Saving returns you to the page you opened the editor from.
+- **Procedures in blocks.** A line such as `## Clean the filters` in a
+  procedure starts a block of steps under that heading, and
+  `## If needed: Replace a bulb` starts an optional one. On the sheet the
+  heading has no tick box, and an optional block has a "Not needed" box. Steps
+  are now numbered through the whole procedure, beside their tick boxes, so a
+  step can refer to another by number.
+- **Procedure tab** in the item panel: the procedure, the reference (web
+  addresses are links) and the consumables, to read rather than edit. The Notes
+  tab keeps the comments and next steps, which change each period.
+- Fixed: the check at start-up could report `lock file present (0 s old)` as an
+  error, and skip its test build of the next report, because the app itself was
+  saving at that moment. The check now waits for a change in progress to finish.
+- The data format doesn't change. Existing procedures print as before, apart
+  from the step numbers.
+
 ## 1.7.0
 
 - **One Save on the Notes tab** for comments, next steps, procedure and

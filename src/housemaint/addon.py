@@ -278,6 +278,7 @@ def self_test() -> int:
         task.set_consumables("Furnace filter: 16x25x1 MERV 8 & #2", d)
         item.link(task.id, d)                         # the Related line
         task.link(item.id, d)
+        task.procedure = "Step 1\n## If needed: 50% & more\nStep 2"
         defect = Item("D001", "Defect & #1", origin=d, severity="hazard", source="Inspection 50%")
         store.save(item)
         store.save(task)
@@ -297,7 +298,7 @@ def self_test() -> int:
             return 1
         from .web import create_app
         client = create_app(tmp).test_client()
-        for url in ("/", "/?item=R001&tab=history", "/?item=D001", "/items", "/schedules", "/reports",
+        for url in ("/", "/?item=R001&tab=history", "/?item=D001&edit=D001", "/?item=P-HVAC01&tab=procedure&edit=P-HVAC01", "/items", "/schedules", "/reports",
                     "/static/app.css", "/static/app.js", "/item/R001", "/healthz"):
             with client.get(url) as resp:
                 if resp.status_code not in (200, 302):

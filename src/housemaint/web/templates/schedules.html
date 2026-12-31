@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import tag, schedule_fields, type_field with context %}
+{% from "_macros.html" import tag %}
 {% block title %}Schedules · Maintenance{% endblock %}
 {% block content %}
 <div>
@@ -41,20 +41,4 @@
   <p class="empty">No recurring tasks yet. Create one with New item and choose Recurring task.</p>
   {% endif %}
 </section>
-
-{% if editing %}
-<dialog id="schedule-dialog" data-autoopen aria-labelledby="schedule-title" style="width:min(640px, calc(100vw - 32px))">
-  <h2 id="schedule-title">{{ editing.id }} {{ editing.title }}</h2>
-  <form method="post" action="{{ url_for('schedule', item_id=editing.id) }}">
-    {{ type_field(editing.type_code) }}
-    <p class="faint small" style="margin:-6px 0 0">A new type gives the task a new ID; the old one keeps working, including on printed QR codes.</p>
-    {{ schedule_fields(editing.schedule) }}
-    <label class="field" style="max-width:220px">Takes effect on<input type="date" name="effective" value="{{ today.isoformat() }}" required></label>
-    <label class="field">Procedure <span class="faint">(one step per line; printed with tick boxes)</span><textarea name="procedure" rows="4">{{ editing.procedure }}</textarea></label>
-    <label class="field">Reference <span class="faint">(part numbers, sizes, contacts)</span><textarea name="reference" rows="3">{{ editing.reference }}</textarea></label>
-    <label class="field">Consumables <span class="faint">(one per line, e.g. "Furnace filter: 16x25x1 MERV 8"; replaced every round, or only in some seasons with "@", e.g. "Water panel: #12 @ Fall". Tasks with consumables are reported to Home Assistant.)</span><textarea name="consumables" rows="2" placeholder="Furnace filter: 16x25x1 MERV 8">{{ editing.consumables_text }}</textarea></label>
-    <div class="actions"><a class="btn text" href="{{ url_for('schedules') }}">Cancel</a><button class="btn filled">Save changes</button></div>
-  </form>
-</dialog>
-{% endif %}
 {% endblock %}

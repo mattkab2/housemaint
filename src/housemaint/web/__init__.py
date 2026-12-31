@@ -7,7 +7,9 @@ There it sits behind ingress, which adds two things this app uses:
 and only accepts connections from the ingress proxy (`allowed_peers`).
 Every change goes through housemaint.actions, so it is locked, saved and
 committed exactly as from the command line. Pages are server-rendered; each
-form posts, and the response redirects back to the page it came from.
+form posts, and the response redirects back to the page it came from. The forms
+that edit an item are sent by app.js instead (_from_script), so that when
+something is wrong the page, with what was typed, stays open.
 Under the add-on, `pusher` (push.py) adds the Reports page's "Copy on GitHub" panel.
 """
 
@@ -45,7 +47,14 @@ from ..engine import (
     window,
 )
 from ..migrate import DATA_VERSION, migrate
-from ..model import CATEGORIES, CYCLE_STATUSES, SEVERITIES, TEXT_FIELDS, Item
+from ..model import (
+    CATEGORIES,
+    CYCLE_STATUSES,
+    SEVERITIES,
+    TEXT_FIELDS,
+    Item,
+    procedure_blocks,
+)
 from ..render import (
     PRINTABLE,
     LatexError,
@@ -96,7 +105,7 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
 
     app.jinja_env.filters.update(short=short, long=long, stamp=_stamp)
     app.jinja_env.globals.update(describe_event=describe_event, describe_days=describe_days)
-    app.jinja_env.globals.update(CATEGORIES=CATEGORIES, TEXT_FIELDS=TEXT_FIELDS, CODES=CODES, SEVERITIES=SEVERITIES,
+    app.jinja_env.globals.update(CATEGORIES=CATEGORIES, CODES=CODES, SEVERITIES=SEVERITIES,
                                  NAMES=NAMES, SEASONS=ORDER, UNITS=UNITS, STATUSES=CYCLE_STATUSES)
 
     static = app.static_folder  # Flask always sets it; typed optional
@@ -129,7 +138,10 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
     @app.errorhandler(LatexError)
     def _problem(exc: Exception) -> Response:
         """Show what went wrong on the page the form came from."""
-        flash(exc.args[0] if isinstance(exc, KeyError) and exc.args else str(exc), "error")
+        message = str(exc.args[0] if isinstance(exc, KeyError) and exc.args else exc)
+        if _from_script():
+            return Response(message, 400, mimetype="text/plain")
+        flash(message, "error")
         return redirect(_back())
 
     # ------------------------------------------------------------ pages
@@ -178,9 +190,7 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
                 s = replay(item, g.today, lead)
                 rows.append({"item": item, "s": s, "next": upcoming(item, g.today, lead),
                              "overdue": bool(s.round and not s.pause and g.today > s.round.deadline)})
-        edit = request.args.get("edit")
-        return render_template("schedules.html", rows=rows, page="schedules",
-                               editing=store.get(edit) if edit else None, **_panel(store))
+        return render_template("schedules.html", rows=rows, page="schedules", **_panel(store))
 
     @app.get("/reports")
     @app.get("/reports/<d>")
@@ -244,7 +254,7 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
     # ------------------------------------------------------------ changes
     @app.post("/items/new")
     def new_item() -> Response:
-        """Create an item from the New item dialog."""
+        """Create an item from the item editor."""
         f = request.form
         recurring, defect = f.get("category") == "P", f.get("category") == "D"
         item = actions.create_item(
@@ -252,14 +262,35 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
             _schedule_from(f) if recurring else None,
             _form_date(f, "last_done") if recurring else None, f.get("first_log", ""), by=g.user,
             today=g.today, type_code=f.get("type_code", "") if recurring else "",
-            severity=f.get("severity", "") if defect else "", source=f.get("source", "") if defect else "")
+            severity=f.get("severity", "") if defect else "", source=f.get("source", "") if defect else "",
+            procedure=f.get("procedure", ""), reference=f.get("reference", ""),
+            consumables=f.get("consumables", "") if recurring else "")
         flash(f"Created {item.id}: {item.title}")
         if f.get("link_to"):
             actions.link(store, item.id, f["link_to"], g.today, by=g.user)
             flash(f"Linked to {f['link_to']}")
         if f.get("another"):
-            return redirect(_back(item=None, new=f.get("category")))
-        return redirect(_back(item=item.id))
+            return _go(_back(item=None, new=f.get("category")))
+        return _go(_back(item=item.id))
+
+    @app.post("/item/<item_id>/edit")
+    def edit_item(item_id: str) -> Response:
+        """Save the item editor or the Notes tab: the fields sent (the page sends
+        those that were edited)."""
+        f = request.form
+        changes: dict[str, Any] = {name: f[name] for name in ("title", "severity", "source", "consumables",
+                                                              "type_code", *TEXT_FIELDS) if name in f}
+        if "origin" in f:
+            changes["origin"] = _form_date(f, "origin")
+        if "kind" in f:
+            changes["schedule"] = _schedule_from(f)
+        if changes:
+            item, old = actions.edit_item(store, item_id, changes, g.today, _form_date(f, "effective"), by=g.user)
+            flash(f"{item.id}: saved" + (f" (was {old})" if old != item.id else ""))
+            item_id = item.id
+        else:
+            flash("Nothing was changed")
+        return _go(_back(item=item_id if f.get("panel") else None, tab=f.get("tab")))
 
     @app.post("/item/<item_id>/log")
     def add_log(item_id: str) -> Response:
@@ -306,29 +337,6 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
         flash(f"{a.id} and {b.id} " + ("are no longer linked" if remove else "are linked"))
         return redirect(_back(item=a.id))
 
-    @app.post("/item/<item_id>/defect")
-    def defect(item_id: str) -> Response:
-        """Change a defect's severity and source."""
-        f = request.form
-        item = actions.set_defect(store, item_id, f.get("severity", ""), f.get("source", ""), g.today, by=g.user)
-        flash(f"{item.id}: severity and source saved")
-        return redirect(_back(item=item.id))
-
-    @app.post("/item/<item_id>/text")
-    def text(item_id: str) -> Response:
-        """Save the Notes tab: the text sections sent (the page sends those that were edited)."""
-        texts = {name: request.form[name] for name in TEXT_FIELDS if name in request.form}
-        if texts:
-            actions.set_texts(store, item_id, texts, g.today, by=g.user)
-        flash("Notes saved" if texts else "Nothing was changed")
-        return redirect(_back(item=item_id, tab="notes"))
-
-    @app.post("/item/<item_id>/rename")
-    def rename(item_id: str) -> Response:
-        """Change the title."""
-        actions.rename(store, item_id, request.form.get("title", ""), g.today, by=g.user)
-        return redirect(_back(item=item_id))
-
     @app.post("/item/<item_id>/files")
     def upload(item_id: str) -> Response:
         """Attach uploaded files; one that's refused doesn't stop the others."""
@@ -349,7 +357,7 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
 
     @app.post("/item/<item_id>/correct")
     def correct(item_id: str) -> Response:
-        """Fix or delete a log entry, history event or enclosure, or change the origin."""
+        """Fix or delete a log entry, history event or enclosure."""
         f = request.form
         n = int(f["n"]) if f.get("n") else None
         _, what = actions.correct(store, item_id, f.get("what", ""), n, when=_form_date(f, "date"),
@@ -359,22 +367,6 @@ def create_app(data: str | os.PathLike, allowed_peers: set[str] | None = None, p
                                   delete=bool(f.get("delete")), today=g.today, by=g.user)
         flash(what[:1].upper() + what[1:])
         return redirect(_back(item=item_id, tab=f.get("tab", "history")))
-
-    @app.post("/item/<item_id>/schedule")
-    def schedule(item_id: str) -> Response:
-        """Save the Schedules editor: type, rules, notice, procedure and reference."""
-        f = request.form
-        when = _form_date(f, "effective") or g.today
-        sched = _schedule_from(f)  # check the rules before changing anything
-        item, old = actions.retype(store, item_id, f.get("type_code") or store.get(item_id).type_code,
-                                   when, by=g.user)
-        actions.reschedule(store, item.id, sched, when, by=g.user)
-        if texts := {name: f[name] for name in ("procedure", "reference") if name in f}:
-            actions.set_texts(store, item.id, texts, when, by=g.user)
-        if "consumables" in f:
-            actions.set_consumables(store, item.id, f["consumables"], when, by=g.user)
-        flash(f"{item.id}: schedule saved" + (f" (was {old})" if old != item.id else ""))
-        return redirect(url_for("schedules"))
 
     @app.post("/reports/<d>/notes")
     def notes(d: str) -> Response:
@@ -428,6 +420,16 @@ def _matches(item: Item, q: str) -> bool:
     return any(q in t.lower() for t in texts)
 
 
+def _from_script() -> bool:
+    """Did app.js send the form (see its data-guard forms)?"""
+    return "X-From-Script" in request.headers
+
+
+def _go(url: str) -> Response:
+    """Send the browser to `url`; app.js gets it as text and goes there itself."""
+    return Response(url, mimetype="text/plain") if _from_script() else redirect(url)
+
+
 def _back(**params: Any) -> str:
     """The page the form came from, with `params` set or removed. The form's `next`
     field is a path inside the app; under ingress it needs the ingress prefix in
@@ -462,7 +464,7 @@ def _parts_from(form, when: date) -> dict[str, date | None]:
 
 
 def _schedule_from(form) -> Schedule:
-    """A schedule from the repeat fields shared by the New item and Schedules dialogs."""
+    """A schedule from the repeat fields of the item editor."""
     kind = form.get("kind", "seasonal")
     if kind == "as_needed":
         return AsNeeded()  # its form hides the notice field
@@ -486,17 +488,19 @@ def _schedule_from(form) -> Schedule:
 
 
 def _panel(store: Store) -> dict[str, Any]:
-    """Context for the item side panel, when ?item= is set."""
-    item_id = request.args.get("item")
+    """Context for the item side panel, when ?item= is set, and for the item
+    editor: ?edit= opens it on an item, ?new= for a new one of that category."""
+    item_id, edit = request.args.get("item"), request.args.get("edit")
+    context = {"new": request.args.get("new"), "editing": store.get(edit) if edit else None}
     if not item_id:
-        return {"panel": None, "new": request.args.get("new")}
+        return {**context, "panel": None}
     item = store.get(item_id)
     others = [o for o in store.items() if o.id != item.id and o.id not in item.related]
     lead = store.lead
     s = replay(item, g.today, lead)
     start, end = window(store, store.next_report_date(g.today))
     due = {c["name"] for c in due_parts(item, s, s.round)} if item.part_seasons and s.round else set()
-    return {"new": request.args.get("new"), "panel": {
+    return {**context, "panel": {
         "item": item, "s": s, "pause": s.active_pause,
         "due_parts": [c for c in item.consumables if c["name"] in due],
         "parts": [{**c, "due": c["name"] in due} for c in item.consumables] if item.part_seasons else [],
@@ -509,6 +513,8 @@ def _panel(store: Store) -> dict[str, Any]:
         "link_choices": [(p, [o for o in others if o.prefix == p]) for p in CATEGORIES
                          if any(o.prefix == p for o in others)],
         "item_url": lambda other_id: _here(item=other_id, tab=None),
+        "procedure": procedure_blocks(item.procedure),
+        "edit_url": _here(edit=item.id),
         "tab": request.args.get("tab", "log"),
         "close_url": _here(item=None, tab=None),
         "tab_url": lambda key: _here(tab=key),
@@ -516,8 +522,9 @@ def _panel(store: Store) -> dict[str, Any]:
 
 
 def _here(**params: Any) -> str:
-    """The current page's URL with `params` set (or removed, when None)."""
-    args = {k: v for k, v in request.args.items() if k not in params}
+    """The current page's URL with `params` set (or removed, when None), and no
+    editor open unless they say so."""
+    args = {k: v for k, v in request.args.items() if k not in params and k not in ("edit", "new")}
     args.update({k: v for k, v in params.items() if v is not None})
     values: dict[str, Any] = {**(request.view_args or {}), **args}
     return url_for(request.endpoint or "", **values)

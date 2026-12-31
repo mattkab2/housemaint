@@ -1,5 +1,5 @@
 // Small enhancements over server-rendered pages: dialogs, fields that show for
-// one choice only, one Save for the notes, copy buttons, clickable rows, keyboard
+// one choice only, saving an item's edits, copy buttons, clickable rows, keyboard
 // shortcuts, and keeping the scroll position when a form reloads the page.
 (function () {
   "use strict";
@@ -37,7 +37,10 @@
     btn.addEventListener("click", function () { openDialog($(btn.getAttribute("data-open"))); });
   });
   $$("dialog [data-close]").forEach(function (btn) {
-    btn.addEventListener("click", function () { btn.closest("dialog").close(); });
+    btn.addEventListener("click", function () {
+      var dialog = btn.closest("dialog");
+      if (dialog.tryClose) dialog.tryClose(); else dialog.close();
+    });
   });
 
   // "New item instead" in the link dialog: the New item dialog, set to link back.
@@ -76,7 +79,7 @@
     });
   });
 
-  // Edit buttons on log entries, history events, files and the origin date.
+  // Edit buttons on log entries, history events and files.
   $$("[data-correct]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var dialog = $("#correct-dialog"), form = $("form", dialog), d = btn.dataset, what = d.correct;
@@ -96,26 +99,96 @@
         el.style.display = visible ? "" : "none";
       });
       $("#correct-title").textContent = {
-        log: "Edit log entry", event: "Edit history event", origin: "Change origin date", enclosure: "Edit file"
+        log: "Edit log entry", event: "Edit history event", enclosure: "Edit file"
       }[what];
       openDialog(dialog);
     });
   });
 
-  // The Notes tab has one Save. Only the fields edited here are sent, so a
-  // change someone else saved to another field meanwhile stays; leaving the
-  // page with unsaved edits asks first.
-  var notes = $("#notes-form"), saving = false;
-  if (notes) {
-    var unedited = function (ta) { return ta.value === ta.defaultValue; };
-    notes.addEventListener("submit", function () { saving = true; });
-    notes.addEventListener("formdata", function (ev) {
-      $$("textarea", notes).filter(unedited).forEach(function (ta) { ev.formData.delete(ta.name); });
+  // Forms that edit an item (data-guard: the item editor and the Notes tab).
+  // They're sent from here, so if something is wrong the page stays open with
+  // what was typed. Leaving with unsaved edits asks first. With data-changes-only,
+  // only the fields edited are sent, so a change someone else saved meanwhile to
+  // another field stays; the fields in a data-together group go as one.
+  function isEdited(el) {
+    if (el.type === "radio" || el.type === "checkbox") return el.checked !== el.defaultChecked;
+    if (el.tagName === "SELECT") return el.selectedIndex >= 0 && !el.options[el.selectedIndex].defaultSelected;
+    return el.type !== "hidden" && "defaultValue" in el && el.value !== el.defaultValue;
+  }
+  function edited(root) { return $$("input, select, textarea", root).some(isEdited); }
+  function inUse(form) { var dialog = form.closest("dialog"); return !dialog || dialog.open; }
+
+  $$("form[data-guard]").forEach(function (form) {
+    var saving = false, dialog = form.closest("dialog"), changesOnly = "changesOnly" in form.dataset;
+    var problem = document.createElement("p");
+    problem.className = "form-error";
+    problem.setAttribute("role", "alert");
+    problem.hidden = true;
+    form.insertBefore(problem, $(".actions", form) || form.lastElementChild);
+    function showProblem(text) {
+      saving = false;
+      problem.textContent = text;
+      problem.hidden = false;
+      problem.scrollIntoView({ block: "center" });
+    }
+
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      if (saving) return;
+      var data = new FormData(form), button = ev.submitter;
+      if (button && button.name) data.append(button.name, button.value);
+      if (changesOnly) {
+        $$("input:not([type=hidden]), select, textarea", form).forEach(function (el) {
+          if (el.name && !edited(el.closest("[data-together]") || el.closest("label") || el.parentNode)) data.delete(el.name);
+        });
+      }
+      saving = true;
+      problem.hidden = true;
+      fetch(form.action, { method: "POST", body: data, headers: { "X-From-Script": "1" } }).then(function (r) {
+        return r.text().then(function (text) {
+          if (r.ok) location.href = text;
+          else showProblem(r.status === 400 ? text : "Couldn't save (error " + r.status + "). Try again.");
+        });
+      }).catch(function () { showProblem("Couldn't reach the server, so nothing was saved. Try again."); });
     });
     window.addEventListener("beforeunload", function (ev) {
-      if (!saving && !$$("textarea", notes).every(unedited)) { ev.preventDefault(); ev.returnValue = "unsaved"; }
+      if (!saving && inUse(form) && edited(form)) { ev.preventDefault(); ev.returnValue = "unsaved"; }
     });
-  }
+
+    // "Takes effect on" shows once something else in its group is edited.
+    $$("[data-when-edited]", form).forEach(function (el) {
+      var group = el.closest("[data-together]"), sync = function () { el.style.display = edited(group) ? "" : "none"; };
+      group.addEventListener("input", sync);
+      form.addEventListener("reset", function () { setTimeout(sync); });
+      sync();
+    });
+
+    if (!dialog) return;
+    var discard = $("[data-discard]", form), buttons = $(".actions:not([data-discard])", form);
+    function ask(on) { discard.hidden = !on; buttons.hidden = on; }
+    dialog.tryClose = function () {
+      if (!edited(form)) { dialog.close(); return; }
+      ask(true);
+      $("[data-keep]", discard).focus();
+    };
+    $("[data-keep]", discard).addEventListener("click", function () { ask(false); });
+    $("[data-discard-now]", discard).addEventListener("click", function () { dialog.close(); });
+    // Esc, and a phone's back gesture.
+    dialog.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") { ev.preventDefault(); dialog.tryClose(); }
+    });
+    dialog.addEventListener("cancel", function (ev) { ev.preventDefault(); dialog.tryClose(); });
+    dialog.addEventListener("close", function () {
+      form.reset();
+      syncShowWhen(form);
+      ask(false);
+      problem.hidden = true;
+      var url = new URL(location.href);  // so a reload doesn't open the editor again
+      url.searchParams.delete("edit");
+      url.searchParams.delete("new");
+      history.replaceState(null, "", url);
+    });
+  });
 
   // Copy buttons (data-copy="#field"). The page is often served over plain
   // http, where the Clipboard API is missing, so fall back to selecting the text.
@@ -159,7 +232,7 @@
   });
 
   // "Create and add another" reopens the dialog with the same type chosen;
-  // a dialog marked data-autoopen (e.g. the schedule editor) opens on load.
+  // a dialog marked data-autoopen (the item editor, from ?edit=) opens on load.
   if (document.body.dataset.openNew) openDialog($("#new-item"));
   $$("dialog[data-autoopen]").forEach(openDialog);
 

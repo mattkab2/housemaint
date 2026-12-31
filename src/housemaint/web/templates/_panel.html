@@ -1,27 +1,27 @@
 {% from "_macros.html" import tag, evolution %}
+{% macro consumable(c) %}{{ c.name }}{% if c.part %} <span class="muted">({{ c.part }})</span>{% endif %}{% if c.seasons %} <span class="faint">{{ c.seasons|map('capitalize')|join(', ') }}</span>{% endif %}{% endmacro %}
 {% set it = panel.item %}{% set s = panel.s %}{% set tab = panel.tab %}
 {% set idle = it.recurring and it.schedule.kind == 'as_needed' and not s.round and not s.closed and not panel.pause %}
 <aside class="panel" aria-label="{{ it.id }} {{ it.title }}">
   <header>
     <div class="titleline">
       {{ tag(it) }}<h2>{{ it.title }}</h2>
+      <a class="iconbtn" href="{{ panel.edit_url }}" aria-label="Edit item" title="Edit item"><svg class="i"><use href="#i-edit"/></svg></a>
       <a class="iconbtn" href="{{ panel.close_url }}" data-close-panel aria-label="Close"><svg class="i"><use href="#i-close"/></svg></a>
     </div>
     <dl class="facts">
       <dt>Origin</dt>
-      <dd>{{ it.origin|long if it.origin else 'Not set' }}
-        <button class="iconbtn" style="width:24px;height:24px;vertical-align:middle" data-correct="origin" data-date="{{ it.origin.isoformat() if it.origin }}" aria-label="Change origin date"><svg class="i" style="width:15px;height:15px"><use href="#i-edit"/></svg></button></dd>
+      <dd>{{ it.origin|long if it.origin else 'Not set' }}</dd>
       {% if it.recurring %}
       <dt>Type</dt><dd>{{ types.get(it.type_code, it.type_code) }}</dd>
-      {% if it.consumables %}<dt>Consumables</dt><dd>{% for c in it.consumables %}{{ c.name }}{% if c.part %} <span class="muted">({{ c.part }})</span>{% endif %}{% if c.seasons %} <span class="faint">{{ c.seasons|map('capitalize')|join(', ') }}</span>{% endif %}{{ '' if loop.last else ', ' }}{% endfor %}</dd>{% endif %}
-      <dt>Repeats</dt><dd>{{ it.schedule.describe() }} <a href="{{ url_for('schedules', edit=it.id) }}" style="margin-left:6px">Change</a></dd>
+      {% if it.consumables %}<dt>Consumables</dt><dd>{% for c in it.consumables %}{{ consumable(c) }}{{ '' if loop.last else ', ' }}{% endfor %}</dd>{% endif %}
+      <dt>Repeats</dt><dd>{{ it.schedule.describe() }}</dd>
       {% if s.round and not s.closed %}<dt>This round</dt><dd>{{ s.round.label }}{% if s.status %}, {{ STATUSES[s.status]|lower }}{% endif %}{% if panel.due_parts %}: {{ panel.due_parts|map(attribute='name')|join(', ') }}{% endif %}</dd>
       {% elif idle %}<dt>This round</dt><dd><span class="muted">None open until it's needed</span></dd>{% endif %}
       {% if s.done %}<dt>Last done</dt><dd>{{ s.done[-1].closed|long }}{% if s.done[-1].skipped %} (skipped){% endif %}</dd>{% endif %}
       {% endif %}
       {% if it.defect %}
-      <dt>Severity</dt><dd>{{ SEVERITIES[it.severity] }}{% if it.source %} <span class="muted">· {{ it.source }}</span>{% endif %}
-        <button class="iconbtn" style="width:24px;height:24px;vertical-align:middle" data-open="#defect-dialog" aria-label="Change severity and source"><svg class="i" style="width:15px;height:15px"><use href="#i-edit"/></svg></button></dd>
+      <dt>Severity</dt><dd>{{ SEVERITIES[it.severity] }}{% if it.source %} <span class="muted">· {{ it.source }}</span>{% endif %}</dd>
       {% else %}
       <dt>Next report</dt><dd>{% if panel.row %}{{ evolution(panel.row.evolution, panel.row.overdue) }}{% else %}<span class="muted">Not listed</span>{% endif %}</dd>
       {% endif %}
@@ -71,14 +71,13 @@
           {% if it.recurring and it.consumables and not s.closed %}<button class="btn text small" data-open="#replace-dialog">Record a replacement</button>{% endif %}
           {% if not s.closed and not it.defect %}<button class="btn text small danger" data-event="cancel">Cancel item</button>{% endif %}
           <button class="btn text small" data-open="#link-dialog">Link to another item</button>
-          <button class="btn text small" data-open="#rename-dialog">Rename</button>
         </div>
       </details>
     </div>
   </header>
   <div class="body">
     <nav class="tabs" aria-label="Item sections">
-      {% for key, label in (('log', 'Log'), ('notes', 'Notes'), ('files', 'Files' ~ (' (%d)' % it.enclosures|length if it.enclosures else '')), ('history', 'History')) %}
+      {% for key, label in (('log', 'Log'), ('procedure', 'Procedure'), ('notes', 'Notes'), ('files', 'Files' ~ (' (%d)' % it.enclosures|length if it.enclosures else '')), ('history', 'History')) %}
       <a href="{{ panel.tab_url(key) }}" {% if tab == key %}aria-current="true"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>
@@ -101,13 +100,22 @@
       {% endfor %}
     </div>
 
+    {% elif tab == 'procedure' %}
+    {% for b in panel.procedure %}
+    <section class="block">
+      {% if b.heading %}<h3>{{ b.heading }}</h3>{% endif %}
+      {% if b.steps %}<ol start="{{ b.first }}">{% for step in b.steps %}<li>{{ step }}</li>{% endfor %}</ol>{% endif %}
+    </section>
+    {% endfor %}
+    {% if it.reference %}<section class="block"><h3>Reference</h3><div class="pre">{{ it.reference|urlize(target='_blank') }}</div></section>{% endif %}
+    {% if it.consumables %}<section class="block"><h3>Consumables</h3><ul>{% for c in it.consumables %}<li>{{ consumable(c) }}</li>{% endfor %}</ul></section>{% endif %}
+    {% if not (panel.procedure or it.reference or it.consumables) %}<p class="muted">No procedure or reference yet. <a href="{{ panel.edit_url }}">Add them</a> in the item editor.</p>{% endif %}
+
     {% elif tab == 'notes' %}
-    <form id="notes-form" method="post" action="{{ url_for('text', item_id=it.id) }}" style="display:grid;gap:12px">
-      <input type="hidden" name="next" value="{{ request.full_path }}">
-      {% for name, label in TEXT_FIELDS.items() %}
-      <label class="field">{{ label }}{% if name == 'procedure' %} <span class="faint">(one step per line; printed with tick boxes)</span>{% elif name in ('comments', 'next_steps') %} <span class="faint">(for this period)</span>{% endif %}
-        <textarea name="{{ name }}" rows="{{ 5 if name == 'comments' else 3 }}">{{ it[name] }}</textarea></label>
-      {% endfor %}
+    <form method="post" action="{{ url_for('edit_item', item_id=it.id) }}" style="display:grid;gap:12px" data-guard data-changes-only>
+      <input type="hidden" name="next" value="{{ request.full_path }}"><input type="hidden" name="panel" value="1"><input type="hidden" name="tab" value="notes">
+      <label class="field">Comments <span class="faint">(for this period)</span><textarea name="comments" rows="5">{{ it.comments }}</textarea></label>
+      <label class="field">Next steps <span class="faint">(for this period)</span><textarea name="next_steps" rows="3">{{ it.next_steps }}</textarea></label>
       <div><button class="btn filled small">Save</button></div>
     </form>
     <p class="faint small">Lines starting with "- " print as bullets; a blank line starts a new paragraph.</p>
@@ -207,7 +215,7 @@
   <form method="post" action="{{ url_for('correct', item_id=it.id) }}">
     <input type="hidden" name="next" value="{{ request.full_path }}">
     <input type="hidden" name="what"><input type="hidden" name="n"><input type="hidden" name="tab" value="{{ tab }}">
-    <label class="field" data-for="log event origin">Date<input type="date" name="date"></label>
+    <label class="field" data-for="log event">Date<input type="date" name="date"></label>
     <label class="field" data-for="log">Entry<textarea name="text" rows="3"></textarea></label>
     <label class="field" data-for="result">Result<input type="text" name="result"></label>
     <label class="field" data-for="until">Back on<input type="date" name="until"></label>
@@ -215,7 +223,7 @@
     <label class="field" data-for="enclosure">Pages to print <span class="faint">(all, none, or for a PDF a range such as 1-24)</span><input type="text" name="pages" placeholder="all"></label>
     <p class="faint small" style="margin:0">The change is noted in the item's history; reports already issued stay as printed.</p>
     <div class="actions">
-      <button class="btn text danger" name="delete" value="1" data-for="log event enclosure origin" style="margin-right:auto">Delete</button>
+      <button class="btn text danger" name="delete" value="1" data-for="log event enclosure" style="margin-right:auto">Delete</button>
       <button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Save</button>
     </div>
   </form>
@@ -237,27 +245,5 @@
       <button type="button" class="btn text" data-new-linked style="margin-right:auto">New item instead</button>
       <button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Link</button>
     </div>
-  </form>
-</dialog>
-
-{% if it.defect %}
-<dialog id="defect-dialog" aria-labelledby="defect-title">
-  <h2 id="defect-title">{{ it.id }}: severity and source</h2>
-  <form method="post" action="{{ url_for('defect', item_id=it.id) }}">
-    <input type="hidden" name="next" value="{{ request.full_path }}">
-    <label class="field">Severity<select name="severity">{% for key, label in SEVERITIES.items() %}<option value="{{ key }}" {{ 'selected' if key == it.severity }}>{{ label }}</option>{% endfor %}</select></label>
-    <label class="field">Source <span class="faint">(how it was found; optional)</span><input type="text" name="source" value="{{ it.source }}"></label>
-    <div class="actions"><button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Save</button></div>
-  </form>
-</dialog>
-{% endif %}
-
-<dialog id="rename-dialog" aria-labelledby="rename-title">
-  <h2 id="rename-title">Rename {{ it.id }}</h2>
-  <form method="post" action="{{ url_for('rename', item_id=it.id) }}">
-    <input type="hidden" name="next" value="{{ request.full_path }}">
-    <label class="field">Title<input type="text" name="title" value="{{ it.title }}" required></label>
-    {% if not it.defect %}<p class="faint small" style="margin:0">Shows as Renamed on the next report.</p>{% endif %}
-    <div class="actions"><button type="button" class="btn text" data-close>Cancel</button><button class="btn filled">Rename</button></div>
   </form>
 </dialog>

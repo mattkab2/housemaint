@@ -167,6 +167,9 @@ details.more > summary::-webkit-details-marker { display: none; }
 .iconbtn { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 15px; border: 0;
   background: transparent; color: var(--ink-2); cursor: pointer; text-decoration: none; }
 .iconbtn:hover { background: var(--surface-mid); }
+.block h3 { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
+.block ol, .block ul { margin: 0; padding-left: 28px; display: grid; gap: 4px; }
+.block .pre { overflow-wrap: anywhere; }
 .pre { white-space: pre-wrap; }
 .menulist { position: absolute; right: 0; top: 36px; background: var(--surface); box-shadow: var(--shadow);
   border-radius: 12px; padding: 8px; display: grid; gap: 4px; min-width: 220px; z-index: 3; }
@@ -187,6 +190,18 @@ dialog::backdrop { background: rgb(10 18 14 / 45%); }
 dialog h2 { font-size: 20px; margin-bottom: 14px; }
 dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }  /* never wider than the dialog */
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+/* The item editor: groups with a heading, and the buttons always in reach. */
+.editor { width: min(640px, calc(100vw - 32px)); }
+.editor fieldset, .editor details { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 12px 0 0; min-width: 0; }
+.editor fieldset { display: grid; gap: 12px; }
+.editor details > .field { margin-top: 12px; }
+.editor legend { float: left; padding: 0; }  /* floated: laid out as an ordinary row, below the border */
+.editor legend, .editor summary { font-weight: 500; }
+.editor summary { cursor: pointer; }
+.editor .actions { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 12px 24px 20px; background: var(--surface);
+  border-top: 1px solid var(--line); align-items: center; }
+[hidden] { display: none !important; }
+.form-error { margin: 0; padding: 10px 14px; border-radius: 8px; background: var(--error-soft); }
 .snack { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg);
   padding: 12px 18px; border-radius: 8px; box-shadow: var(--shadow); z-index: 30; display: grid; gap: 4px; max-width: 640px; }
 .snack.error { background: var(--error-soft); color: var(--ink); }
@@ -257,6 +272,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .with-panel .snack { bottom: 16px; }
   dialog { padding: 20px; border-radius: 20px; }
   dialog .actions { flex-wrap: wrap; }
+  .editor .actions { bottom: -20px; margin: 0 -20px -20px; padding: 10px 20px 16px; }
   /* Choice buttons share the full width; one with a tag (New item) stacks it over the text. */
   .seg { display: flex; justify-self: stretch; }
   .seg label { flex: 1 1 auto; justify-content: center; text-align: center; padding: 7px 8px; }

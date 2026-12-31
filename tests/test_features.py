@@ -3,7 +3,9 @@
 import json
 import os
 import shutil
+import socket
 import tempfile
+import threading
 import unittest
 from datetime import date
 from pathlib import Path
@@ -150,6 +152,18 @@ class StoreFeatureTests(unittest.TestCase):
                 pass
 
     @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs Linux /proc")
+    def test_check_waits_for_a_change_in_progress(self):
+        lock = self.store.root / ".lock"
+        holder = f"{socket.gethostname()} pid {os.getpid()} start {store_mod._start_time(os.getpid())} at now\n"
+        lock.write_text(holder)
+        timer = threading.Timer(0.3, lock.unlink)
+        timer.start()
+        self.assertEqual([p for p in run_checks(self.store) if p.where == ".lock"], [])
+        timer.join()
+        lock.write_text(holder)
+        with mock.patch("housemaint.check.LOCK_TIMEOUT", 0):
+            self.assertEqual([p.level for p in run_checks(self.store) if p.where == ".lock"], ["error"])
+
     def test_lock_left_by_a_stopped_program_is_cleared_at_once(self):
         import socket
         lock = self.store.root / ".lock"

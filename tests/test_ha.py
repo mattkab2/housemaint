@@ -87,7 +87,7 @@ class StatusTests(unittest.TestCase):
             store = Store(tmp)
             store.init()
             store.save(filter_task())
-            it, _ = actions.retype(store, "P-HVAC02", "APPL", D(2026, 10, 21))
+            it, _ = actions.edit_item(store, "P-HVAC02", {"type_code": "APPL"}, D(2026, 10, 21))
             self.assertEqual((it.id, ha.key_of(it)), ("P-APPL01", "p_hvac02"))
         finally:
             shutil.rmtree(tmp)
@@ -263,7 +263,7 @@ class PublisherTests(unittest.TestCase):
 
         # Consumables removed: the entities are deleted.
         sent = len(self.broker.published)
-        actions.set_consumables(self.store, "P-HVAC02", "", self.today)
+        actions.edit_item(self.store, "P-HVAC02", {"consumables": ""}, self.today)
         self.wait_for(lambda: "homeassistant/sensor/housemaint_p_hvac02/remaining/config" in self.broker.topics(sent))
         self.assertEqual(self.broker.topics(sent)["homeassistant/sensor/housemaint_p_hvac02/remaining/config"], "")
         self.assertEqual(json.loads((self.tmp / "known.json").read_text()), [])

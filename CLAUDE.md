@@ -96,6 +96,9 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
   (`related: [...]`), shown in the web panel and as a line on printed sheets.
 - **Backdated reports** print log entries and enclosures only up to the report
   date; text fields (comments, next steps, ...) are printed as they are now.
+- **Procedures** are stored as typed; `model.procedure_blocks` splits them into
+  headings (`## `, optional with `## If needed`) and numbered steps, for both
+  the sheet and the panel's Procedure tab.
 - **Sheets:** `sheets: changed` (default) leaves out items marked "No Change".
   `enclosures: new` (default) prints enclosures added in the window behind
   their sheet; `all` prints those added up to the report date; `none` none.
@@ -121,6 +124,11 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
 - Every form posts and redirects via `_back()`, which **must** prepend
   `request.script_root`. Under HA ingress a bare path loads Home Assistant
   inside itself (this was a real bug).
+- One item editor (`_editor.html`): the `editor` macro is New item without an
+  item, and `?edit=ID` opens it on one from any page. It and the Notes tab post
+  to `/item/<id>/edit` (`actions.edit_item`: one commit, only what differs).
+  Such forms (`data-guard`) are sent by app.js, which gets errors back as text
+  so the form stays open, and otherwise the address to go to (`_go`).
 - Only the ingress proxy may connect (`allowed_peers`: 172.30.32.2, 127.0.0.1).
   The signed-in user comes from `X-Remote-User-*` headers and is stamped as `by`.
 - Templates that use macros needing context import them `with context`.
