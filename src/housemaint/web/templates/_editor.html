@@ -49,7 +49,7 @@
       <label class="field">Procedure <span class="faint">(one step per line; "## Heading" starts a block of steps, "## If needed: Heading" an optional one)</span><textarea name="procedure" rows="6">{{ it.procedure if it }}</textarea></label>
       <label class="field">Reference <span class="faint">(part numbers, sizes, contacts, web addresses)</span><textarea name="reference" rows="3">{{ it.reference if it }}</textarea></label>
       {% if not it or it.recurring %}
-      <label class="field" {{ only(it, 'P') }}><span>Consumables <span class="faint">(one per line, e.g. "Furnace filter: 16x25x1 MERV 8"; replaced every round, or only in some seasons with "@", e.g. "Water panel: #12 @ Fall". Tasks with consumables are reported to Home Assistant.)</span></span><textarea name="consumables" rows="2" placeholder="Furnace filter: 16x25x1 MERV 8">{{ it.consumables_text if it }}</textarea></label>
+      <label class="field" {{ only(it, 'P') }}><span>Consumables <span class="faint">(one per line, e.g. "Furnace filter: 16x25x1 MERV 8"; replaced every round, unless "@" says otherwise: "Water panel: #12 @ Fall" for some seasons only, "Bulb: G9 40 W @ if needed" for a spare. Tasks with consumables are reported to Home Assistant.)</span></span><textarea name="consumables" rows="2" placeholder="Furnace filter: 16x25x1 MERV 8">{{ it.consumables_text if it }}</textarea></label>
       {% endif %}
     </details>
     {% if not it %}

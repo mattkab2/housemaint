@@ -1,31 +1,23 @@
 # Roadmap
 
-Done through 1.8.0: the core (data format, rules, LaTeX packet, CLI,
+Done through 1.9.0: the core (data format, rules, LaTeX packet, CLI,
 checks, versioning), the web page, the Home Assistant add-on (installed
 from this repository), seasonal checklists, backdated reports, consumables
 over MQTT with per-part seasons and life, links between items, the phone
 layout, Markdown enclosures, the Copy on GitHub with `export/status.json`,
 defects (D items) with the Defects report, one Save for an item's notes,
-PDFs checked when attached, pages to print per enclosure, one item editor, procedures in blocks
-with a Procedure tab, and made-up test data so the
-repository can be shared. Details are in
+PDFs checked when attached, pages to print per enclosure, one
+item editor, procedures in blocks with a Procedure tab, consumables replaced
+only if needed, and made-up test data so the repository can be shared. Details
+are in
 [addon/CHANGELOG.md](../addon/CHANGELOG.md).
 
 ## Next
 
 A maintainability pass (less code, comments current) follows each release;
-1.8.0's is due.
+1.8.0's was done 2026-12-30, with 1.9.0; 1.9.0's is due.
 
-- **Consumables replaced only if needed** (agreed 2026-12-30). Every consumable on an interval,
-  yearly or as-needed task counts as replaced each time the task is done, so
-  a spare bulb is reported to Home Assistant as new after every cleaning.
-  Record a replacement doesn't correct that: only the parts of seasonal tasks
-  are tracked one by one.
-  *Recommended:* extend the `@` form: `Bulb: G9 40 W @ if needed`. Complete
-  lists the task's consumables on every kind of schedule, with these set to
-  "Not replaced". Home Assistant gets their real last-replaced date and no
-  due date or life. Changes the data format, so it needs a migration check.
-  Goes well with optional blocks.
+Nothing else is agreed yet.
 
 ## Proposed
 

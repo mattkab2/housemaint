@@ -47,7 +47,7 @@ from pathlib import Path
 from .model import make_id
 from .store import Store, _dump, _write_atomic, renumber_files
 
-DATA_VERSION = 7
+DATA_VERSION = 8
 
 # Words in a title that suggest an ongoing task's type, tried in this order.
 _TYPE_WORDS = [
@@ -110,6 +110,7 @@ MIGRATIONS: dict[int, Callable[[Path], list[str] | None]] = {
     4: lambda root: [],  # and part seasons, completion parts, "replaced" events
     5: lambda root: [],  # and defects
     6: lambda root: [],  # and an enclosure's pages to print
+    7: lambda root: [],  # and consumables replaced only if needed
 }
 
 SNAPSHOTS_KEPT = 3

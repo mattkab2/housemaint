@@ -218,8 +218,10 @@ def _sheet(row: Row, store: Store, cfg: dict, window: tuple[date, date],
                       for b in procedure_blocks(item.procedure)],
         "reference": rich(item.reference),
         "consumables": [tex(c["name"]) + (f" \\textendash\\ {tex(c['part'])}" if c.get("part") else "")
-                        for c in (row.parts if item.part_seasons and row.parts is not None else item.consumables)],
-        "consumables_heading": "this round" if item.part_seasons else "replaced each time",
+                        + (" (if needed)" if c.get("if_needed") else "")
+                        for c in item.consumables
+                        if not item.by_part or row.parts is None or c in row.parts or c.get("if_needed")],
+        "consumables_heading": "this round" if item.by_part else "replaced each time",
         "enclosures": enclosures,
         "attachments": [{"name": a.name, "pages": a.pages} for a in attachments],
     }, attachments

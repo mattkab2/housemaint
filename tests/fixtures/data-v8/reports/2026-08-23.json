@@ -1,0 +1,92 @@
+{
+  "date": "2026-08-23",
+  "notes": "- Kitchen outlet still trips after Q002\n- Pick items for the long weekend",
+  "issued": "2026-08-23T00:00:00",
+  "pdf": null,
+  "rows": [
+    {
+      "id": "R002",
+      "title": "Patch Foundation Crack",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R003",
+      "title": "Inspect Attic Ventilation",
+      "evolution": "Deferred",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R004",
+      "title": "Regrade Window Well",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R006",
+      "title": "Trace Tripping Kitchen Outlet",
+      "evolution": "Updated",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R009",
+      "title": "Downspout Extensions",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R010",
+      "title": "Ceiling Crack Repair",
+      "evolution": "Updated",
+      "last": "06/27/2026",
+      "overdue": false
+    },
+    {
+      "id": "R011",
+      "title": "Carpenter Ants",
+      "evolution": "Completed",
+      "last": "07/11/2026",
+      "overdue": false
+    },
+    {
+      "id": "R012",
+      "title": "Kitchen Sink Drain",
+      "evolution": "Created",
+      "last": "08/23/2026",
+      "overdue": false
+    },
+    {
+      "id": "R013",
+      "title": "Laundry Shelf",
+      "evolution": "Created",
+      "last": "08/23/2026",
+      "overdue": false
+    },
+    {
+      "id": "Q001",
+      "title": "Whole-House Fan",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "Q002",
+      "title": "Heat Pump Water Heater",
+      "evolution": "Completed",
+      "last": "05/26/2026",
+      "overdue": false
+    },
+    {
+      "id": "Q003",
+      "title": "Garden Shed Power",
+      "evolution": "Updated",
+      "last": "06/07/2026",
+      "overdue": false
+    }
+  ]
+}

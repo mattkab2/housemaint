@@ -1,0 +1,39 @@
+{
+  "id": "R003",
+  "title": "Inspect Attic Ventilation",
+  "origin": "2026-04-17",
+  "schedule": null,
+  "comments": "The attic gets hot in the afternoon. Insulation may be covering the soffit vents. Baffles may be needed in several bays before the ridge vent can do its job.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-04-17",
+      "entry": "Attic feels warm in the afternoon; soffit vents look blocked"
+    },
+    {
+      "date": "2026-06-19",
+      "entry": "Asked a roofer to look at the ridge vent"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-05-29",
+      "event": "created",
+      "note": "First listed on the 05/29/2026 summary"
+    },
+    {
+      "date": "2026-06-28",
+      "event": "imported",
+      "evolution": "Scheduled",
+      "note": "Carried over from the 06/28/2026 LibreOffice summary"
+    },
+    {
+      "date": "2026-08-23",
+      "event": "deferred",
+      "note": "Deferred in the old system"
+    }
+  ]
+}

@@ -82,8 +82,8 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
 - `linked`/`unlinked` and `corrected` events never affect the report.
 - **As-needed** tasks open a round on a status event or a completion; their
   deadline is `NEVER` (date.max), label "Needed".
-- **Data format** is versioned (currently 7: 1 imported, 2 typed P IDs,
-  3 consumables, 4 links, 5 part seasons, 6 defects, 7 enclosure pages). Any new stored field means: raise
+- **Data format** is versioned (currently 8: 1 imported, 2 typed P IDs,
+  3 consumables, 4 links, 5 part seasons, 6 defects, 7 enclosure pages, 8 if-needed consumables). Any new stored field means: raise
   `DATA_VERSION`, add a migration (a no-op lambda is fine for an optional field, so older
   code refuses the data instead of silently dropping the field), freeze a
   fixture `tests/fixtures/data-vN` by copying the newest fixture and letting
@@ -96,6 +96,9 @@ Tests needing pdflatex, lualatex + the markdown package, or Flask skip themselve
   (`related: [...]`), shown in the web panel and as a line on printed sheets.
 - **Backdated reports** print log entries and enclosures only up to the report
   date; text fields (comments, next steps, ...) are printed as they are now.
+- **Consumables** are all replaced by every completion, unless some have their
+  own seasons or are `if_needed`: then the task is tracked part by part
+  (`Item.by_part`), and an if-needed part is never due.
 - **Procedures** are stored as typed; `model.procedure_blocks` splits them into
   headings (`## `, optional with `## If needed`) and numbered steps, for both
   the sheet and the panel's Procedure tab.

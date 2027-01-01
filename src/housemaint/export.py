@@ -17,9 +17,10 @@ import json
 from datetime import date
 
 from .dates import to_iso
-from .engine import part_due, replay
+from .engine import State, part_due, replay
 from .migrate import DATA_VERSION
 from .model import Item
+from .schedule import Round, Seasonal
 from .store import Store, _write_atomic
 
 PATH = "export/status.json"
@@ -45,18 +46,23 @@ def item_status(item: Item, today: date, lead: int = 14) -> dict:
         "round_status": s.status if rnd else None,
         "next_due": to_iso(rnd.deadline) if rnd and not rnd.open_ended else None,
         "last_done": to_iso(last_done), "related": item.related, "consumables": item.consumables,
-        **({"parts": [_part(item, s, c, status == "deferred") for c in item.consumables]}
-           if item.part_seasons else {}),
+        **({"parts": [_part(item, s, c, rnd) for c in item.consumables]}
+           if item.by_part else {}),
         **({"severity": item.severity, "source": item.source} if item.defect else {}),
     }
 
 
-def _part(item: Item, s, c: dict, deferred: bool) -> dict:
-    """One consumable's entry under "parts"."""
-    p = s.parts.get(c["name"])
-    occ = None if deferred or s.closed else part_due(item, s, c)
+def _part(item: Item, s: State, c: dict, rnd: Round | None) -> dict:
+    """One consumable's entry under "parts"; `rnd` is the item's open round
+    (None if it's closed or deferred, when nothing is due)."""
+    p, due = s.parts.get(c["name"]), None
+    if rnd and isinstance(item.schedule, Seasonal):
+        due = occ.end if (occ := part_due(item, s, c)) else None
+    elif rnd and not rnd.open_ended and not c.get("if_needed"):
+        due = rnd.deadline
     return {"name": c["name"], "part": c["part"], "seasons": item.seasons_of(c),
-            "last_replaced": to_iso(p and p.last), "next_due": to_iso(occ.end if occ else None)}
+            **({"if_needed": True} if c.get("if_needed") else {}),
+            "last_replaced": to_iso(p.last if p else None), "next_due": to_iso(due)}
 
 
 def status_json(store: Store, today: date) -> str:

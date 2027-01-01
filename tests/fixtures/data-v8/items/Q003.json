@@ -1,0 +1,64 @@
+{
+  "id": "Q003",
+  "title": "Garden Shed Power",
+  "origin": "2026-06-07",
+  "schedule": null,
+  "comments": "Run power to the garden shed for a light and an outlet. A trench from the house, conduit, and a new breaker in the panel.",
+  "next_steps": "Book the electrician for the panel connection.",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "related": [
+    "R006"
+  ],
+  "log": [
+    {
+      "date": "2026-06-07",
+      "entry": "Planned a circuit to the garden shed"
+    },
+    {
+      "date": "2026-06-22",
+      "entry": "Measured the trench route"
+    },
+    {
+      "date": "2026-06-27",
+      "entry": "Bought conduit and wire"
+    },
+    {
+      "date": "2026-07-10",
+      "entry": "Trench dug halfway"
+    },
+    {
+      "date": "2026-07-10",
+      "entry": "Trench finished"
+    },
+    {
+      "date": "2026-07-16",
+      "entry": "Conduit laid"
+    },
+    {
+      "date": "2026-07-26",
+      "entry": "Wire pulled"
+    },
+    {
+      "date": "2026-08-01",
+      "entry": "Shed outlet box mounted"
+    },
+    {
+      "date": "2026-10-04",
+      "entry": "Waiting on the electrician for the panel end"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-06-28",
+      "event": "created",
+      "note": "First listed on the 06/28/2026 summary"
+    },
+    {
+      "date": "2026-10-10",
+      "event": "linked",
+      "item": "R006"
+    }
+  ]
+}

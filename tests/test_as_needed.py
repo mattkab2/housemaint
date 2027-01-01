@@ -1,5 +1,7 @@
 """As-needed tasks: no calendar, listed only while work is underway."""
 
+import contextlib
+import io
 import shutil
 import tempfile
 import unittest
@@ -8,6 +10,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from housemaint import actions
+from housemaint.cli import main
 from housemaint.engine import evaluate, replay, upcoming
 from housemaint.model import Item
 from housemaint.schedule import AsNeeded, Interval, Schedule, parse_cli
@@ -113,11 +116,15 @@ class AsNeededActionTests(unittest.TestCase):
         self.assertTrue(replay(it, D(2026, 10, 12)).done[0].skipped)
 
     def test_reschedule_keeps_notice_only_where_it_applies(self):
-        actions.reschedule(self.store, "P-INTR01", Interval(1, "years").with_notice(30), D(2026, 10, 10))
-        it = actions.reschedule(self.store, "P-INTR01", AsNeeded(), D(2026, 10, 11), keep_notice=True)
-        self.assertEqual(it.schedule.to_dict(), {"type": "as_needed"})
-        with self.assertRaises(ValueError):
-            actions.set_notice(self.store, "P-INTR01", 14, D(2026, 10, 12))
+        def run(*args):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                code = main(["--data", str(self.store.root), *args, "--date", "2026-10-10"])
+            return code, self.store.get("P-INTR01").schedule.to_dict()
+        yearly = {"type": "interval", "every": 1, "unit": "years", "notice_days": 30}
+        self.assertEqual(run("reschedule", "P-INTR01", "--every", "1y", "--notice", "30d"), (0, yearly))
+        self.assertEqual(run("reschedule", "P-INTR01", "--every", "2y"), (0, {**yearly, "every": 2}))   # kept
+        self.assertEqual(run("reschedule", "P-INTR01", "--as-needed"), (0, {"type": "as_needed"}))
+        self.assertEqual(run("notice", "P-INTR01", "14d"), (1, {"type": "as_needed"}))
 
 
 if __name__ == "__main__":

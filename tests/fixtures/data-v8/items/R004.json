@@ -1,0 +1,33 @@
+{
+  "id": "R004",
+  "title": "Regrade Window Well",
+  "origin": "2026-04-17",
+  "schedule": null,
+  "comments": "The east window well collects water after heavy rain. The soil around it slopes toward the house. Regrading and adding gravel to the well should keep it dry.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-04-17",
+      "entry": "Water pooling in the east window well after rain"
+    },
+    {
+      "date": "2026-10-01",
+      "entry": "Gravel added and soil regraded away from the well"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-05-29",
+      "event": "created",
+      "note": "First listed on the 05/29/2026 summary"
+    },
+    {
+      "date": "2026-10-01",
+      "event": "completed",
+      "note": "Date of the last log entry on the item's sheet in the old system"
+    }
+  ]
+}

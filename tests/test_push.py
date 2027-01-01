@@ -12,6 +12,7 @@ from unittest import mock
 
 from housemaint import addon, export
 from housemaint.engine import replay
+from housemaint.migrate import DATA_VERSION
 from housemaint.model import Item
 from housemaint.push import GITHUB_KNOWN_HOSTS, Pusher, explain, next_run, ssh_host
 from housemaint.store import Store
@@ -312,7 +313,7 @@ class ExportTests(unittest.TestCase):
 
     def test_matches_replay_for_the_fixture_house(self):
         doc = json.loads(export.status_json(self.store, self.TODAY))
-        self.assertEqual((doc["export_version"], doc["data_version"]), (1, 7))
+        self.assertEqual((doc["export_version"], doc["data_version"]), (1, DATA_VERSION))
         entries = {e["id"]: e for e in doc["items"]}
         self.assertEqual(list(entries), [i.id for i in self.store.items()])
         for item in self.store.items():

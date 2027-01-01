@@ -1,0 +1,28 @@
+{
+  "id": "R013",
+  "title": "Laundry Shelf",
+  "origin": "2026-08-23",
+  "schedule": null,
+  "comments": "One bracket of the laundry shelf has pulled out of the drywall.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-08-23",
+      "entry": "Laundry shelf bracket pulling out of the wall"
+    },
+    {
+      "date": "2026-10-04",
+      "entry": "Bracket remounted into a stud"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-10-04",
+      "event": "completed",
+      "note": "Completed between the 09/06 and 10/04/2026 summaries; exact date not recorded in the old system"
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "date": "2026-06-28",
+  "notes": "- Roofer booked for the attic vents; long wait\n- Started mapping the kitchen circuits under R006",
+  "issued": "2026-06-28T00:00:00",
+  "pdf": null,
+  "rows": [
+    {
+      "id": "R002",
+      "title": "Patch Foundation Crack",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R003",
+      "title": "Inspect Attic Ventilation",
+      "evolution": "Scheduled",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R004",
+      "title": "Regrade Window Well",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R006",
+      "title": "Trace Tripping Kitchen Outlet",
+      "evolution": "Updated",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R007",
+      "title": "Replace Hallway Light Fixtures",
+      "evolution": "Updated",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R008",
+      "title": "Fix Running Faucet",
+      "evolution": "Completed",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R009",
+      "title": "Downspout Extensions",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "R010",
+      "title": "Ceiling Crack Repair",
+      "evolution": "Created",
+      "last": "06/27/2026",
+      "overdue": false
+    },
+    {
+      "id": "Q001",
+      "title": "Whole-House Fan",
+      "evolution": "No Change",
+      "last": "04/17/2026",
+      "overdue": false
+    },
+    {
+      "id": "Q002",
+      "title": "Heat Pump Water Heater",
+      "evolution": "Updated",
+      "last": "05/26/2026",
+      "overdue": false
+    },
+    {
+      "id": "Q003",
+      "title": "Garden Shed Power",
+      "evolution": "Created",
+      "last": "06/07/2026",
+      "overdue": false
+    }
+  ]
+}

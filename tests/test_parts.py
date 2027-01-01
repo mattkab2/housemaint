@@ -13,7 +13,7 @@ from housemaint import actions, export, ha
 from housemaint.cli import main
 from housemaint.engine import due_parts, evaluate, part_due, replay
 from housemaint.model import Item
-from housemaint.schedule import Interval, Seasonal
+from housemaint.schedule import Annual, AsNeeded, Interval, Seasonal
 from housemaint.store import Store
 
 D = date
@@ -41,7 +41,7 @@ class ModelTests(unittest.TestCase):
         it = filters()
         self.assertEqual(it.consumables[1], {"name": "Water panel", "part": "#12", "seasons": ["fall"]})
         self.assertEqual(it.consumables_text, PARTS)
-        self.assertTrue(it.part_seasons)
+        self.assertTrue(it.by_part)
         self.assertEqual(Item.from_dict(it.to_dict()).consumables, it.consumables)
 
     def test_seasons_must_be_the_tasks(self):
@@ -118,6 +118,58 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual((row.evolution, names(row.parts)), ("Completed", ["Main filter", "Water panel"]))
 
 
+class IfNeededTests(unittest.TestCase):
+    """A range hood cleaned every two months: a filter each time, a bulb if needed."""
+
+    def hood(self, text="Filter: A1\nBulb: G9 @ If needed", schedule=None) -> Item:
+        it = Item("P-APPL01", "Range hood", origin=D(2026, 1, 1), schedule=schedule or Interval(2, "months"))
+        it.set_consumables(text, D(2026, 1, 1))
+        return it
+
+    def test_parsed_and_stored(self):
+        it = self.hood()
+        self.assertEqual(it.consumables[1], {"name": "Bulb", "part": "G9", "if_needed": True})
+        self.assertEqual(it.consumables_text, "Filter: A1\nBulb: G9 @ if needed")
+        self.assertEqual(Item.from_dict(it.to_dict()).consumables, it.consumables)
+
+    def test_doing_the_task_does_not_replace_it(self):
+        for schedule in (Interval(2, "months"), Seasonal(["fall", "spring"]), Annual(4, 1), AsNeeded()):
+            with self.subTest(schedule.kind):
+                it = self.hood(schedule=schedule)
+                it.add_event(D(2026, 4, 1), "completed")
+                complete(it, D(2026, 10, 1), {"Filter": "2026-10-01"})
+                s = replay(it, D(2026, 10, 2))
+                self.assertEqual({n: p.last for n, p in s.parts.items() if p.last}, {"Filter": D(2026, 10, 1)})
+                self.assertNotIn("Bulb", names(due_parts(it, s, s.round)))
+                it.add_event(D(2026, 10, 3), "replaced", parts=["Bulb"])
+                self.assertEqual(replay(it, D(2026, 10, 4)).parts["Bulb"].last, D(2026, 10, 3))
+
+    def test_home_assistant_and_export(self):
+        it = self.hood()
+        complete(it, D(2026, 3, 1), {"Filter": "2026-03-01", "Bulb": "2026-03-01"})
+        complete(it, D(2026, 5, 1), {"Filter": "2026-05-01"})
+        doc = ha.status(it, D(2026, 6, 1))
+        filt, bulb = doc["parts"]
+        self.assertEqual((filt["last_replaced"], filt["next_due"], filt["percent_remaining"]),
+                         ("2026-05-01", doc["next_due"], doc["percent_remaining"]))
+        self.assertEqual((bulb["last_replaced"], bulb["next_due"], bulb["percent_remaining"], bulb["due"]),
+                         ("2026-03-01", None, None, False))
+        self.assertEqual([t.split("/")[-2] for t, payload in ha.discovery(ha.entity_docs(doc)[2]) if payload],
+                         ["last_replaced"])
+        self.assertEqual([(p["last_replaced"], p["next_due"]) for p in export.item_status(it, D(2026, 6, 1))["parts"]],
+                         [("2026-05-01", "2026-07-01"), ("2026-03-01", None)])
+
+    def test_a_task_with_nothing_else_has_no_life(self):
+        it = self.hood("Bulb @ if needed\nLamp cover @ if needed")
+        self.assertIsNone(ha.status(it, D(2026, 6, 1))["last_replaced"])
+        complete(it, D(2026, 3, 1), {"Bulb": "2026-03-01"})
+        complete(it, D(2026, 5, 1), {})
+        doc = ha.status(it, D(2026, 9, 1))                          # the cleaning itself is overdue
+        self.assertEqual((doc["last_replaced"], doc["percent_remaining"], doc["next_due"], doc["due"]),
+                         ("2026-03-01", None, None, False))
+        self.assertEqual(sum(bool(payload) for _, payload in ha.discovery(doc)), 1)
+
+
 class ActionTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -140,6 +192,13 @@ class ActionTests(unittest.TestCase):
         it = actions.record_event(self.store, "P-HVAC01", "complete", D(2026, 11, 7),
                                   parts={"Main filter": D(2026, 11, 7), "Water panel": None})
         self.assertEqual(it.history[-1].data["parts"], {"Main filter": "2026-11-07", "Water panel": "skipped"})
+
+    def test_a_part_replaced_in_an_as_needed_round(self):
+        it = Item("P-INTR01", "Lamp", origin=D(2026, 1, 1), schedule=AsNeeded())
+        it.set_consumables("Bulb @ if needed", D(2026, 1, 1))
+        self.store.save(it)
+        it = actions.record_event(self.store, "P-INTR01", "complete", D(2026, 11, 7), parts={"Bulb": D(2026, 11, 6)})
+        self.assertEqual(replay(it, D(2026, 11, 8)).parts["Bulb"].last, D(2026, 11, 6))
 
     def test_command_line(self):
         def run(*args):
@@ -172,7 +231,7 @@ class ActionTests(unittest.TestCase):
         self.assertEqual({p["name"]: p["next_due"] for p in entry["parts"]},
                          {"Main filter": "2027-06-20", "Water panel": "2027-12-20", "Aux filter": "2027-06-20"})
 
-    def test_tasks_without_part_seasons_are_unchanged(self):
+    def test_tasks_not_tracked_by_part_are_unchanged(self):
         it = Item("P-HVAC02", "Filter", origin=D(2026, 1, 1), schedule=Seasonal(["fall"]))
         it.set_consumables("Filter: 16x25x1", D(2026, 1, 1))
         self.assertNotIn("parts", ha.status(it, D(2026, 10, 1)))
@@ -200,6 +259,17 @@ class WebTests(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
+    def post_if_needed(self):
+        """A bulb that's only replaced if needed starts at Not replaced, and stays so unless changed."""
+        it = Item("P-APPL01", "Range hood", origin=date.today(), schedule=AsNeeded())  # listed with no round open too
+        it.set_consumables("Bulb: G9 @ if needed", date.today())
+        self.store.save(it)
+        page = self.client.get("/?item=P-APPL01").data.decode()
+        self.assertIn('<option value="" selected>Not replaced</option>', page)
+        self.client.post("/item/P-APPL01/event", data={"verb": "complete", "part": "Bulb", "part_action": "",
+                                                       "part_date": ""})
+        self.assertEqual(self.store.get("P-APPL01").history[-1].data["parts"], {})
+
     def test_complete_and_replace(self):
         page = self.client.get("/?item=P-HVAC01").data
         self.assertIn(b"Record a replacement", page)
@@ -214,6 +284,7 @@ class WebTests(unittest.TestCase):
                                  "Aux filter": "2026-01-02"})
         self.client.post("/item/P-HVAC01/replaced", data={"part": ["Water panel"], "date": date.today().isoformat()})
         self.assertEqual(self.store.get("P-HVAC01").history[-1].event, "replaced")
+        self.post_if_needed()
         self.assertIn(b"Replaced Water panel", self.client.get("/?item=P-HVAC01&tab=history").data)
 
 

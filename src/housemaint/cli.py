@@ -30,7 +30,7 @@ from .render import (
     compile_pdf,
     render_pdf,
 )
-from .schedule import describe_days, parse_cli, parse_days
+from .schedule import Schedule, describe_days, parse_cli, parse_days
 from .store import LockError, Store
 
 # `maint set` field names -> Item attributes
@@ -195,8 +195,10 @@ def cmd_defect(store: Store, a) -> int:
 
 def cmd_reschedule(store: Store, a) -> int:
     """Change a P item's schedule from --date on, keeping its notice unless --notice is given."""
-    item = actions.reschedule(store, a.id, _schedule(a), _date(a.date),
-                              keep_notice=a.notice is None, by=BY)
+    old, new = store.get(a.id).task_schedule, _schedule(a)
+    if a.notice is None and new.kind != "as_needed":  # as needed has no notice
+        new.with_notice(old.notice)
+    item, _ = actions.edit_item(store, a.id, {"schedule": new}, _date(a.date), by=BY)
     print(f"{item.id}: schedule is now {item.task_schedule.describe()}")
     return 0
 
@@ -225,7 +227,8 @@ def cmd_link(store: Store, a) -> int:
 def cmd_notice(store: Store, a) -> int:
     """Set how early a P item is listed."""
     days = parse_days(a.notice)
-    item = actions.set_notice(store, a.id, days, _date(a.date), by=BY)
+    schedule = Schedule.load(store.get(a.id).task_schedule.to_dict()).with_notice(days)
+    item, _ = actions.edit_item(store, a.id, {"schedule": schedule}, _date(a.date), by=BY)
     print(f"{item.id}: " + (f"listed {describe_days(days)} early" if days else "normal notice"))
     return 0
 
@@ -451,7 +454,7 @@ def build_parser() -> argparse.ArgumentParser:
         schedule=True)
     add("consumables", cmd_consumables, "set what a P item replaces each time (reported to Home Assistant)",
         "id", ("lines", {"nargs": "*", "help": 'e.g. "Furnace filter: 16x25x1 MERV 8", or "Water panel: #12 @ Fall" '
-                                               "for a part due only in some seasons; none clears them"}), when)
+                                               "for a part due only in some seasons, or \"Bulb: G9 40 W @ if needed\"; none clears them"}), when)
     add("defect", cmd_defect, "change a defect's severity or source",
         "id", ("--severity", {"choices": list(SEVERITIES)}), ("--source", {"help": "new source (\"\" clears it)"}),
         when)
@@ -472,7 +475,7 @@ def build_parser() -> argparse.ArgumentParser:
         until = [("--until", {"required": True, "help": "date it comes back"})] if name == "delay" else []
         part = [("--part", {"action": "append", "metavar": "NAME=DATE",
                             "help": "a consumable replaced on DATE (or NAME=skipped); repeat for each "
-                                    "(default: every part due this round, replaced today)"})] \
+                                    "(default: every part due this round, replaced on the completion date)"})] \
             if name == "complete" else []
         add(name, cmd_event, help_, "id", *until, *part, when, log)
     add("replaced", cmd_replaced, "record consumables replaced between rounds (doesn't complete the round)",

@@ -25,7 +25,9 @@ One item is stored as one JSON file, e.g. items/Q003.json:
 ongoing task replaces (filters, water panels); those tasks are reported to
 Home Assistant (see ha.py). A seasonal task's part may list its own seasons,
 among the task's: it is due only in those rounds (a yearly water panel in a
-spring-and-fall filter task). Without them it's due every round. `related` lists the items this one
+spring-and-fall filter task). Without them it's due every round. A part with
+`"if_needed": true` (a spare bulb) is never due: it counts as replaced only when
+a completion or a replacement says so. `related` lists the items this one
 is linked to; a link is always recorded on both items (see actions.link).
 A defect (D item) has a `severity` (hazard, major or minor) and optionally
 a `source` saying how it was found; it never appears on the biweekly report.
@@ -276,14 +278,16 @@ def procedure_blocks(text: str) -> list[Block]:
 
 def parse_consumables(text: str) -> list[dict]:
     """Consumables from lines like "Furnace filter: 16x25x1 MERV 8 @ Fall" (the
-    part after the colon and the seasons after the @ are optional)."""
+    part after the colon and the seasons, or "if needed", after the @ are optional)."""
     found = []
     for line in text.splitlines():
         line, _, seasons = line.partition("@")
         name, _, part = line.partition(":")
         if name.strip():
             c: dict[str, Any] = {"name": name.strip(), "part": part.strip()}
-            if seasons.strip():
+            if seasons.strip().lower() == "if needed":
+                c["if_needed"] = True
+            elif seasons.strip():
                 c["seasons"] = [S.normalize(x) for x in re.split(r"[,/]", seasons) if x.strip()]
             found.append(c)
     names = [c["name"] for c in found]
@@ -478,8 +482,7 @@ class Item:
             self.add_event(when, "updated", field="consumables")
 
     def _check_part_seasons(self, schedule: Schedule | None) -> None:
-        """Parts with their own seasons need a seasonal schedule that has them all,
-        so `part_seasons` implies a Seasonal schedule."""
+        """Parts with their own seasons need a seasonal schedule that has them all."""
         own = {s for c in self.consumables for s in c.get("seasons", [])}
         if not own:
             return
@@ -492,9 +495,10 @@ class Item:
                              + ", ".join(S.NAMES[s] for s in S.ORDER if s in missing))
 
     @property
-    def part_seasons(self) -> bool:
-        """True if any consumable has its own seasons."""
-        return any(c.get("seasons") for c in self.consumables)
+    def by_part(self) -> bool:
+        """Are its consumables tracked one by one? Only if they aren't all
+        replaced every round: some have their own seasons or are if needed."""
+        return any(c.get("seasons") or c.get("if_needed") for c in self.consumables)
 
     def seasons_of(self, part: dict) -> list[str]:
         """The seasons a part is due in (a seasonal task's own, unless it has some)."""
@@ -521,6 +525,7 @@ class Item:
         """The consumables as set_consumables reads them."""
         return "\n".join(c["name"] + (f": {c['part']}" if c.get("part") else "")
                          + (" @ " + ", ".join(S.NAMES[s] for s in c["seasons"]) if c.get("seasons") else "")
+                         + (" @ if needed" if c.get("if_needed") else "")
                          for c in self.consumables)
 
     # -- corrections --------------------------------------------------------
@@ -630,7 +635,8 @@ class Item:
             **{name: d.get(name, "") for name in TEXT_FIELDS},
             enclosures=[Enclosure.from_dict(e) for e in d.get("enclosures", [])],
             consumables=[{"name": c["name"], "part": c.get("part", ""),
-                          **({"seasons": list(c["seasons"])} if c.get("seasons") else {})}
+                          **({"seasons": list(c["seasons"])} if c.get("seasons") else {}),
+                          **({"if_needed": True} if c.get("if_needed") else {})}
                          for c in d.get("consumables", [])],
             related=list(d.get("related", [])),
             severity=d.get("severity", ""),

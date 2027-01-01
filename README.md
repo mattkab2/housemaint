@@ -314,78 +314,14 @@ the release tagged `v<version>`. Moving from the pre-1.3.0 local add-on:
 
 ## Consumables in Home Assistant
 
-An ongoing task can list the consumables it replaces each time it's done
-(item editor, "Consumables": one per line, `Name: part`, e.g.
-`Furnace filter: 16x25x1 MERV 8`). The list prints on the task's sheet, and the
-task is reported to Home Assistant over MQTT.
-
-**Parts on their own seasons.** In a seasonal task, a consumable can be due
-in only some of the task's seasons: add them after `@`. A spring-and-fall
-filter task with a yearly water panel and a summer-only filter:
-
-```
-Main filter: 20x25x4 @ Spring, Fall
-Water panel: Aprilaire #12 @ Fall
-AUX filter: 16x20x1 @ Spring
-```
-
-Each round then lists only the parts due that season, on its sheet and in
-the item panel. **Complete** shows a row per part: the parts due are set to
-"Replaced" (on the completion date, or the date you give), and a due part
-can be "Skipped this round" instead (it then waits for its next season). A
-part that isn't due can be marked replaced early. Every due part must be
-replaced or skipped before the round completes. **More → Record a
-replacement** notes a part changed between rounds (a filter that clogged
-early); it doesn't complete the round. Each part is also reported to Home
-Assistant on its own (below). A part never replaced counts as due.
-
-**Setup, once:** install the **Mosquitto broker** app from the app store,
-start it, accept the MQTT integration Home Assistant then offers, and restart
-this add-on. Its log shows "MQTT: connected". Without a broker the add-on
-works as before and says so in the log. The `mqtt` option turns it off.
-
-**Entities**, one device per task (named after it), for example for P-HVAC02:
-
-| Entity | State |
-|---|---|
-| `sensor.housemaint_p_hvac02_remaining` | percent of life left: 100 just after a change, down to 0, where it stays until the next. On a dated schedule it reaches 0 on the due date; a seasonal task or part has a life of a year divided by its seasons (spring and fall: six months), so it can reach 0 before its season or have some left when the season comes |
-| `sensor.housemaint_p_hvac02_next_due` | the due date (a seasonal task: the first day of its season) |
-| `sensor.housemaint_p_hvac02_last_replaced` | the last completion (skipped rounds don't count) |
-| `binary_sensor.housemaint_p_hvac02_due` | on from the due date until it's done |
-
-The part of the name after `housemaint_` is the task's first ID, so it stays
-the same if the task's type (and ID) changes later. The Remaining sensor
-carries the whole state document below as attributes. If the add-on stops,
-the entities show as unavailable. Data only flows out: completing a task is
-still done in the add-on.
-
-**For other apps** (mfdHome), every task's state is on
-`housemaint/consumable/<key>/state` and all of them together on
-`housemaint/consumables`, both retained JSON:
-
-```json
-{"updated": "2026-10-21",
- "tasks": [{"key": "p_hvac02", "task_id": "P-HVAC02", "title": "Replace Furnace Filter",
-            "consumables": [{"name": "Furnace filter", "part": "16x25x1 MERV 8"}],
-            "schedule": "Every 30 days", "last_replaced": "2026-10-05",
-            "next_due": "2026-11-04", "days_remaining": 14, "days_overdue": 0,
-            "percent_remaining": 47, "due": false, "paused": false}]}
-```
-
-`next_due`, `days_remaining` and `percent_remaining` are null for a deferred
-task (`"paused": true`) or an as-needed one with nothing under way. A cancelled
-task, or one whose consumables are removed, disappears (its entities are deleted).
-
-A task whose parts have their own seasons also gets the same four entities
-per part, on the task's device, named after the part: for "Main filter" on
-P-HVAC02, `sensor.housemaint_p_hvac02_main_filter_remaining`, `_next_due`,
-`_last_replaced` and `binary_sensor.housemaint_p_hvac02_main_filter_due`. The
-part's state is on `housemaint/consumable/<key>_<part>/state`, and the task's
-document lists them all under `"parts"` (with `name`, `part`, `seasons` and
-the same timing fields as the task). The task's own Remaining is then its
-lowest part's, and it is Due while any part is. Renaming a part replaces its
-entities.
-`housemaint/status` is `online` while the add-on runs.
+An ongoing task can list the consumables it replaces (item editor or
+`maint consumables`, one per line, `Name: part`). They print on the task's
+sheet and are reported to Home Assistant over MQTT: percent of life left, next
+due, last replaced and due. By default every consumable is replaced each time
+the task is done. `@ Fall` limits one to some of a seasonal task's seasons, and
+`@ if needed` marks one, such as a spare bulb, that counts as replaced only when
+you say so. The setup, the entities and the MQTT documents for other apps are
+described in [addon/DOCS.md](addon/DOCS.md), "Consumables in Home Assistant".
 
 ## Commands
 

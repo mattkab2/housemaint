@@ -499,11 +499,11 @@ def _panel(store: Store) -> dict[str, Any]:
     lead = store.lead
     s = replay(item, g.today, lead)
     start, end = window(store, store.next_report_date(g.today))
-    due = {c["name"] for c in due_parts(item, s, s.round)} if item.part_seasons and s.round else set()
+    due = {c["name"] for c in due_parts(item, s, s.round)} if item.by_part else set()
     return {**context, "panel": {
         "item": item, "s": s, "pause": s.active_pause,
         "due_parts": [c for c in item.consumables if c["name"] in due],
-        "parts": [{**c, "due": c["name"] in due} for c in item.consumables] if item.part_seasons else [],
+        "parts": [{**c, "due": c["name"] in due} for c in item.consumables] if item.by_part else [],
         "row": evaluate(item, start, end, lead),
         "next": upcoming(item, g.today, lead) if item.recurring else [],
         "log": list(enumerate(item.sorted_log(), 1))[::-1],

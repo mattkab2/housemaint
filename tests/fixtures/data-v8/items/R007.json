@@ -1,0 +1,37 @@
+{
+  "id": "R007",
+  "title": "Replace Hallway Light Fixtures",
+  "origin": "2026-04-17",
+  "schedule": null,
+  "comments": "Two of the hallway fixtures flicker even with new bulbs. Replacing both keeps the hallway matching.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-04-17",
+      "entry": "Two hallway fixtures flicker"
+    },
+    {
+      "date": "2026-06-07",
+      "entry": "Bulbs swapped; flicker remains on one fixture"
+    },
+    {
+      "date": "2026-06-27",
+      "entry": "Replacement fixtures chosen"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-05-29",
+      "event": "created",
+      "note": "First listed on the 05/29/2026 summary"
+    },
+    {
+      "date": "2026-07-26",
+      "event": "deferred",
+      "note": "Deferred in the old system"
+    }
+  ]
+}

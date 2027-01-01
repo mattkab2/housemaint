@@ -275,7 +275,7 @@ def self_test() -> int:
         item.add_log(d, "Log entry")
         item.comments = "- bullet\n  - sub-bullet"
         task = Item("P-HVAC01", "Seasonal task", origin=d, schedule=Seasonal(["fall", "spring"]))
-        task.set_consumables("Furnace filter: 16x25x1 MERV 8 & #2", d)
+        task.set_consumables("Furnace filter: 16x25x1 MERV 8 & #2\nBulb & #1 @ if needed", d)
         item.link(task.id, d)                         # the Related line
         task.link(item.id, d)
         task.procedure = "Step 1\n## If needed: 50% & more\nStep 2"

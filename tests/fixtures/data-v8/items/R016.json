@@ -1,0 +1,18 @@
+{
+  "id": "R016",
+  "title": "Water Heater Anode",
+  "origin": "2026-10-04",
+  "schedule": null,
+  "comments": "The water heater's anode rod has never been checked. A worn anode shortens the tank's life.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-10-04",
+      "entry": "Water heater is eight years old; anode never checked"
+    }
+  ],
+  "history": []
+}

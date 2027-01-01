@@ -130,6 +130,20 @@ replacement** notes a part changed between rounds (a filter that clogged
 early); it doesn't complete the round. Each part is also reported to Home
 Assistant on its own (below). A part never replaced counts as due.
 
+**Parts replaced only if needed.** A consumable that isn't changed every time,
+such as a spare bulb in a cleaning task, is marked with `@ if needed`, on any
+kind of schedule:
+
+```
+Bulb: G9 40 W @ if needed
+```
+
+It is never due. Doing the task doesn't count as replacing it: **Complete**
+lists it as "Not replaced", and you change that when you did replace it.
+Record a replacement works too. The sheet lists it with "(if needed)". In Home
+Assistant it has only a Last replaced entity, because it has no due date or
+life. If all of a task's consumables are like this, so does the task itself.
+
 **Setup, once:** install the **Mosquitto broker** app from the app store,
 start it, and accept the MQTT integration Home Assistant then offers. Within a
 minute this add-on's log shows "MQTT: connected". Until there's a broker, the
@@ -168,14 +182,17 @@ still done in the add-on.
 task (`"paused": true`) or an as-needed one with nothing under way. A cancelled
 task, or one whose consumables are removed, disappears (its entities are deleted).
 
-A task whose parts have their own seasons also gets the same four entities
-per part, on the task's device, named after the part: for "Main filter" on
+A task with a part that has its own seasons or is replaced only if needed also
+gets the same four entities per part, on the task's device, named after the part: for "Main filter" on
 P-HVAC02, `sensor.housemaint_p_hvac02_main_filter_remaining`, `_next_due`,
 `_last_replaced` and `binary_sensor.housemaint_p_hvac02_main_filter_due`. The
 part's state is on `housemaint/consumable/<key>_<part>/state`, and the task's
 document lists them all under `"parts"` (with `name`, `part`, `seasons` and
 the same timing fields as the task). The task's own Remaining is then its
-lowest part's, and it is Due while any part is. Renaming a part replaces its
+lowest part's, and it is Due while any part is. A part replaced only if needed
+has `"if_needed": true` and null timing fields, and only its
+`_last_replaced` entity exists. The same goes for a task whose parts are all
+like that; its `last_replaced` is then the latest of theirs. Renaming a part replaces its
 entities.
 `housemaint/status` is `online` while the add-on runs.
 
@@ -292,9 +309,10 @@ work those out from `next_due`.
   task and while deferred. A `next_due` in the past means overdue.
 - `last_done`: the last completion (for a P task, of a round; skipped rounds
   don't count).
-- `parts`: only for a seasonal task whose consumables have their own seasons,
+- `parts`: only for a task with a consumable that has its own seasons or is replaced only
+  if needed (`"if_needed": true`, never due),
   one entry per consumable: `name`, `part`, `seasons`, `last_replaced` and
-  `next_due` (the last day of the season it's next due in; null while
+  `next_due` (the round's due date, or the last day of the season it's next due in; null while
   deferred).
 - `export_version` goes up only if a field changes meaning or is removed;
   new fields may appear at any time.

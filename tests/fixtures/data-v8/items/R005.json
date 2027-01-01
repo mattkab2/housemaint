@@ -1,0 +1,55 @@
+{
+  "id": "R005",
+  "title": "Basement Door",
+  "origin": "2026-04-17",
+  "schedule": null,
+  "comments": "The basement door sticks at the top corner, worst in summer. The hinges were loose and have been tightened; the door itself still needs planing.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-04-17",
+      "entry": "Basement door rubs at the top corner"
+    },
+    {
+      "date": "2026-05-29",
+      "entry": "Hinge screws replaced with longer ones"
+    },
+    {
+      "date": "2026-10-02",
+      "entry": "Door still sticks in humid weather"
+    },
+    {
+      "date": "2026-10-09",
+      "entry": "Door planed and repainted"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-05-29",
+      "event": "created",
+      "note": "First listed on the 05/29/2026 summary"
+    },
+    {
+      "date": "2026-05-29",
+      "event": "deferred",
+      "note": "Deferred in the old system"
+    },
+    {
+      "date": "2026-10-04",
+      "event": "completed",
+      "note": "Completed between the 09/06 and 10/04/2026 summaries; exact date not recorded in the old system"
+    },
+    {
+      "date": "2026-10-04",
+      "event": "renamed",
+      "from": "Rehang Basement Door"
+    },
+    {
+      "date": "2026-10-09",
+      "event": "reopened"
+    }
+  ]
+}

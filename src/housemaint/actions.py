@@ -157,16 +157,18 @@ def record_event(store: Store, item_id: str, verb: str, when: date, log: str = "
 
 def _check_parts(item: Item, parts: dict[str, date | None], when: date, lead: int) -> dict[str, str]:
     """The "parts" of a completion, checked: known names, no dates after it, and
-    every part due in the open round replaced or skipped."""
+    every part due in the round replaced or skipped. (An as-needed task's round
+    may open and close in one go.)"""
     s = replay(item, when, lead)
-    if not item.recurring or s.round is None:
+    rnd = s.round or (item.schedule.on_demand(when) if item.schedule else None)
+    if rnd is None:
         raise ValueError(f"{item.id} has no open round, so no parts to record")
     names = {c["name"] for c in item.consumables}
     if unknown := set(parts) - names:
         raise ValueError(f"{item.id} has no consumable named " + ", ".join(sorted(unknown)))
     if late := [n for n, d in parts.items() if d and d > when]:
         raise ValueError("A part can't be replaced after the round is completed: " + ", ".join(late))
-    if missing := [c["name"] for c in due_parts(item, s, s.round) if c["name"] not in parts]:
+    if missing := [c["name"] for c in due_parts(item, s, rnd) if c["name"] not in parts]:
         raise ValueError("Record each part due this round as replaced or skipped: " + ", ".join(missing))
     return {n: d.isoformat() if d else "skipped" for n, d in parts.items()}
 
@@ -188,31 +190,6 @@ def record_replacement(store: Store, item_id: str, names: list[str], when: date,
         item.add_event(when, "replaced", parts=[n for n in known if n in names])
 
     return edit(store, item_id, f"replaced {', '.join(names)} {when:%m/%d/%y}", mutate, by)[0]
-
-
-def reschedule(store: Store, item_id: str, schedule: Schedule, when: date,
-               keep_notice: bool = False, by: str | None = None) -> Item:
-    """Change a P item's schedule from `when` on (optionally keeping its notice)."""
-
-    def mutate(item: Item) -> None:
-        """Swap in the new schedule."""
-        if keep_notice and item.schedule and schedule.kind != "as_needed":  # as needed has no notice
-            schedule.with_notice(item.schedule.notice)
-        item.reschedule(schedule, when)
-
-    return edit(store, item_id, f"schedule {schedule.code}", mutate, by)[0]
-
-
-def set_notice(store: Store, item_id: str, days: int, when: date, by: str | None = None) -> Item:
-    """Change how early a P item is listed."""
-
-    def mutate(item: Item) -> None:
-        """Reschedule with the same rules and the new notice."""
-        if not item.recurring:
-            raise ValueError(f"{item.id} is not an ongoing (P) item, so it has no notice")
-        item.reschedule(Schedule.load(item.task_schedule.to_dict()).with_notice(days), when)
-
-    return edit(store, item_id, f"notice {days}d", mutate, by)[0]
 
 
 def edit_item(store: Store, item_id: str, changes: dict[str, Any], when: date,

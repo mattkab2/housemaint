@@ -1,5 +1,5 @@
 {% from "_macros.html" import tag, evolution %}
-{% macro consumable(c) %}{{ c.name }}{% if c.part %} <span class="muted">({{ c.part }})</span>{% endif %}{% if c.seasons %} <span class="faint">{{ c.seasons|map('capitalize')|join(', ') }}</span>{% endif %}{% endmacro %}
+{% macro consumable(c) %}{{ c.name }}{% if c.part %} <span class="muted">({{ c.part }})</span>{% endif %}{% if c.seasons %} <span class="faint">{{ c.seasons|map('capitalize')|join(', ') }}</span>{% elif c.if_needed %} <span class="faint">if needed</span>{% endif %}{% endmacro %}
 {% set it = panel.item %}{% set s = panel.s %}{% set tab = panel.tab %}
 {% set idle = it.recurring and it.schedule.kind == 'as_needed' and not s.round and not s.closed and not panel.pause %}
 <aside class="panel" aria-label="{{ it.id }} {{ it.title }}">
@@ -173,7 +173,7 @@
       <label class="field">Date<input type="date" name="date" value="{{ today.isoformat() }}" required></label>
       <label class="field" data-verb-only="delay">Back on<input type="date" name="until"></label>
     </div>
-    {% if panel.parts and s.round %}
+    {% if panel.parts and (s.round or idle) %}
     <div data-verb-only="complete" style="display:grid;gap:8px">
       {% for c in panel.parts %}
       <div class="row">
@@ -182,7 +182,7 @@
           <select name="part_action">
             <option value="replaced"{% if c.due %} selected{% endif %}>Replaced</option>
             {% if c.due %}<option value="skipped">Skipped this round</option>
-            {% else %}<option value="" selected>Not replaced (not due)</option>{% endif %}
+            {% else %}<option value="" selected>Not replaced{% if not c.if_needed %} (not due){% endif %}</option>{% endif %}
           </select></label>
         <label class="field">On <span class="faint">(blank: the date above)</span><input type="date" name="part_date"></label>
       </div>

@@ -1,0 +1,24 @@
+{
+  "id": "Q006",
+  "title": "Basement Shelving",
+  "origin": "2026-05-06",
+  "schedule": null,
+  "comments": "Build shelving along the basement storage wall to get boxes off the floor.",
+  "next_steps": "",
+  "procedure": "",
+  "reference": "",
+  "enclosures": [],
+  "log": [
+    {
+      "date": "2026-10-04",
+      "entry": "Sketched shelving for the basement storage wall"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-10-04",
+      "event": "created",
+      "note": "First listed on the 10/04/2026 summary"
+    }
+  ]
+}

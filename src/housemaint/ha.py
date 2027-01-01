@@ -4,9 +4,10 @@ Every ongoing task that lists consumables (a furnace filter, a humidifier
 water panel) is reported: a retained JSON state document per task, one of all
 the tasks together for other apps (mfdHome), and four entities per task
 through MQTT discovery (Remaining, Next due, Last replaced and Due) that read
-the state document. A seasonal task whose consumables have their own seasons
-(see model.py) also reports each part, with the same entities on the task's
-device. The topics, documents and entities are a contract with their readers,
+the state document. A task whose consumables are tracked one by one
+(Item.by_part) also reports each part, with the same entities on the task's
+device; a part replaced only if needed has just Last replaced, since it's never
+due. The topics, documents and entities are a contract with their readers,
 described in addon/DOCS.md, "Consumables in Home Assistant".
 
 percent_remaining runs from 100 just after a replacement down to 0 and stays
@@ -81,11 +82,17 @@ def status(item: Item, today: date, lead: int = 14) -> dict | None:
                            "consumables": item.consumables, "schedule": item.task_schedule.describe(),
                            "last_replaced": to_iso(s.last_done), **_NO_TIMING, "paused": paused}
     start = item.start_date() or today
-    if rnd is not None:
+    seasons = len(item.schedule.seasons) if isinstance(item.schedule, Seasonal) else 0
+
+    def round_timing(last: date | None) -> dict:
+        """The timing of what's replaced in the open round, `last` replaced then."""
+        if rnd is None:
+            return {}
         due = rnd.due or rnd.starts or rnd.opens  # dated, seasonal, as-needed (needed since it opened)
-        seasons = len(item.schedule.seasons) if isinstance(item.schedule, Seasonal) else 0
-        doc.update(_timing(due, None if rnd.open_ended else rnd.deadline, s.last_done, start, today, seasons))
-    if item.part_seasons:
+        return _timing(due, None if rnd.open_ended else rnd.deadline, last, start, today, seasons)
+
+    doc.update(round_timing(s.last_done))
+    if item.by_part:
         parts: list[dict[str, Any]] = []
         for c in item.consumables:
             p = s.parts.get(c["name"])
@@ -93,8 +100,11 @@ def status(item: Item, today: date, lead: int = 14) -> dict | None:
             part = {"key": f"{doc['key']}_{_slug(c['name'])}", "task_key": doc["key"], "name": c["name"],
                     "part": c["part"], "seasons": item.seasons_of(c), "last_replaced": to_iso(plast),
                     **_NO_TIMING, "paused": paused}
-            occ = None if paused else part_due(item, s, c)
-            if occ is not None:
+            if c.get("if_needed"):
+                part["if_needed"] = True
+            elif not seasons:
+                part.update(round_timing(plast))
+            elif not paused and (occ := part_due(item, s, c)):
                 part.update(_timing(occ.start, occ.end, plast, start, today, len(item.seasons_of(c))))
             parts.append(part)
         doc["parts"] = parts
@@ -102,6 +112,9 @@ def status(item: Item, today: date, lead: int = 14) -> dict | None:
         if timed:
             doc.update(percent_remaining=min(p["percent_remaining"] for p in timed),
                        due=any(p["due"] for p in timed))
+        if all(p.get("if_needed") for p in parts):  # its rounds replace nothing by themselves
+            doc.update(_NO_TIMING, if_needed=True,
+                       last_replaced=max((p["last_replaced"] for p in parts if p["last_replaced"]), default=None))
     return doc
 
 
@@ -136,7 +149,9 @@ def entity_docs(doc: dict) -> list[dict]:
 
 
 def discovery(doc: dict) -> list[tuple[str, str]]:
-    """(topic, payload) discovery messages creating a task's (or a part's) entities."""
+    """(topic, payload) discovery messages creating a task's (or a part's) entities.
+    What's replaced only if needed gets just Last replaced; the others' messages
+    are empty, which deletes any it had before."""
     key = doc["key"]
     device = {"identifiers": [f"{PREFIX}_{doc.get('task_key', key)}"], "name": doc["title"],
               "manufacturer": "House Maintenance", "model": "Ongoing task with consumables",
@@ -144,14 +159,17 @@ def discovery(doc: dict) -> list[tuple[str, str]]:
     prefix = f"{doc['name']} " if "task_key" in doc else ""
     out = []
     for obj, name, platform, extra in _ENTITIES:
+        topic = f"{DISCOVERY}/{platform}/{PREFIX}_{key}/{obj}/config"
+        if doc.get("if_needed") and obj != "last_replaced":
+            out.append((topic, ""))
+            continue
         config = {"name": prefix + (name if not prefix else name.lower()), "unique_id": f"{PREFIX}_{key}_{obj}",
                   "default_entity_id": f"{platform}.{PREFIX}_{key}_{obj}",  # e.g. sensor.housemaint_p002_remaining
                   "state_topic": state_topic(key), "availability_topic": AVAILABILITY,
                   "json_attributes_topic": state_topic(key) if obj == "remaining" else None,
                   "device": device, "origin": {"name": "House Maintenance", "sw_version": __version__},
                   **extra}
-        out.append((f"{DISCOVERY}/{platform}/{PREFIX}_{key}/{obj}/config",
-                    json.dumps({k: v for k, v in config.items() if v is not None})))
+        out.append((topic, json.dumps({k: v for k, v in config.items() if v is not None})))
     return out
 
 

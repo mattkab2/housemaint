@@ -54,7 +54,9 @@ Consumables (parts)
       a part never replaced is due from the task's start;
     * the parts due in a round are those due by then; for rounds after the
       open one, those whose seasons include the round's (seasonal tasks only:
-      on other schedules every part is due every round).
+      on other schedules every part is due every round);
+    * a part replaced only if needed is never due, so only a completion that
+      lists it or a "replaced" event replaces it.
 
 History before 10/2026 comes from the LibreOffice summaries (05/29-10/04/2026).
 Where a printed label can't be derived from the history ("Attempted",
@@ -239,7 +241,9 @@ def _close_parts(item: Item, s: State, rnd: Round, e) -> None:
 
 
 def part_due(item: Item, s: State, part: dict) -> Occurrence | None:
-    """The season a seasonal task's part is next due in."""
+    """The season a seasonal task's part is next due in (None if it's never due)."""
+    if part.get("if_needed"):
+        return None
     p = s.parts.get(part["name"])
     seasons = item.seasons_of(part)
     if p and p.covered:
@@ -251,7 +255,7 @@ def due_parts(item: Item, s: State, rnd: Round | None, open_round: bool = True) 
     """The consumables due in round `rnd` (`open_round`: the one open in `s`;
     otherwise a later one, assuming the rounds before it are done on time)."""
     if rnd is None or rnd.occ is None or not isinstance(item.schedule, Seasonal):
-        return list(item.consumables)
+        return [c for c in item.consumables if not c.get("if_needed")]
     out = []
     for c in item.consumables:
         occ = part_due(item, s, c)

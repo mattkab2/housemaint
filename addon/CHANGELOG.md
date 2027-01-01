@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.9.0
+
+- **Consumables replaced only if needed.** Write `@ if needed` after a
+  consumable, e.g. `Bulb: G9 40 W @ if needed`, when it isn't changed every time
+  the task is done. It works on every kind of schedule. Before, such a bulb was
+  reported to Home Assistant as new after every cleaning.
+  - Complete lists it as "Not replaced"; change that when you did replace it, or
+    use More → Record a replacement.
+  - The sheet lists it with "(if needed)".
+  - Home Assistant gets its real last-replaced date and no due date or life, so
+    it has only a Last replaced entity. A task whose consumables are all like
+    this has only that entity too; its Remaining, Next due and Due are removed.
+  - The other consumables of such a task are tracked one by one, as those with
+    their own seasons already were, and get entities of their own.
+- Tasks that don't use it print and report as before.
+- Data format 8. The upgrade changes nothing in the data folder except the
+  format number (the folder is copied to `.snapshots/` first, as always).
+  Afterwards older versions refuse to run on it, so restore the backup taken
+  before updating if you roll back.
+
 ## 1.8.0
 
 - **One item editor.** New item, the pencil at the top of an item's panel and
